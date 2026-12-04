@@ -2882,3 +2882,24 @@ test("defending fleets have a fixed size, so a bigger fleet always helps; units 
   for (let i = 0; i < 4; i++) runFleetWeek(healed, () => 0.99);
   assert.equal(healed.fleet[0].size, 100, "never past full strength");
 });
+
+test("taking a crew takes those who escaped or were released before; not who escaped as you took it, nor the canon dead", async () => {
+  const { intimidateCrew, fleetOfficers, crewStates } = await import("./state.js");
+  let s = newGame({ ...randomCharacter(), era: "present" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.fates.Trebol = { status: "released", day: 2 };
+  s.fates.Pica = { status: "escaped", day: 2 };
+  s.day = 5;
+  s.fates.Diamante = { status: "escaped", day: 5 }; // got away in the fight that won the crew
+  s.fates["Donquixote Doflamingo"] = { status: "knocked out", day: 5 };
+  s.beatenFoes = ["Donquixote Doflamingo"];
+  const r = intimidateCrew(s, "Donquixote Doflamingo"); const t = r.state || r;
+  const officers = fleetOfficers(t, t.fleet[0]);
+  assert.ok(officers.includes("Trebol") && officers.includes("Pica"), officers.join());
+  assert.ok(!officers.includes("Diamante"), "escaped as you took the crew");
+  assert.ok(!officers.includes("Monet"), "dead in canon");
+  const st = Object.fromEntries(crewStates(t).find((x) => x.faction === "donquixote").members.map((m) => [m.name, m.status]));
+  assert.equal(st.Pica, "subordinate");
+  assert.equal(st.Monet, "dead");
+  assert.equal(st["Donquixote Rosinante"], "dead");
+});

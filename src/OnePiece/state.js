@@ -2461,9 +2461,12 @@ export function fleetOfficers(s, u) {
   const boss = findCharacter(u.from, s.era);
   if (!boss) return [];
   const crew = !CREW_MEMBERS[boss.name] && (NOT_A_CREW.has(boss.faction) || WG_SIDE.has(boss.faction)) ? [boss] : crewRoster(s, boss); // a loose group's captain still serves
-  // Anyone who escaped you (swearing revenge) doesn't serve you, even the captain whose crew you took.
+  // Anyone who escaped you as you took the crew (swearing revenge) doesn't serve you, even its captain; someone who
+  // got away from you before then comes with the crew like everyone else.
+  const since = Number(u.id?.split("-").pop());
   return crew.filter((c) => c.name !== s.player.name && !s.crew.some((m) => m.name === c.name)
-    && !["dead", "dying", "captured", "escaped"].includes(s.fates?.[c.name]?.status) && !["deceased", "captured"].includes(s.whereabouts?.[c.name]))
+    && !["dead", "dying", "captured"].includes(s.fates?.[c.name]?.status) && !(s.fates?.[c.name]?.status === "escaped" && !(s.fates[c.name].day < since))
+    && !["deceased", "captured"].includes(whereOf(s, c)))
     .sort((a, b) => b.power - a.power).map((c) => c.name);
 }
 // The crew someone leads: if they're its strongest member (Kaido, Big Mom, Shanks…), its living members.
@@ -2545,7 +2548,8 @@ function memberStatus(s, n, subs, held) {
   if (s.crew.some((m) => m.name === n)) return "crewmate";
   if (f?.status === "dead") return f.by === "execution" ? "executed" : "killed";
   if (f?.status === "dying") return "dying";
-  if (s.whereabouts?.[n] === "deceased") return "dead";
+  const c = findCharacter(n, s.era);
+  if (s.whereabouts?.[n] === "deceased" || (c && whereOf(s, c) === "deceased")) return "dead"; // dead in canon too (Monet, Corazon)
   if (held.has(n)) return "captive";
   if (subs.has(n)) return "subordinate";
   if (f?.status === "knocked out") return "spared";
