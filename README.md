@@ -1,207 +1,58 @@
-> **▶ Play in your browser or on your phone: https://rhayne1488.github.io/one-piece-rpg/** (bring your own AI key via AI Settings; on a phone use "Add to Home Screen").
->
-> **One Piece mode (this fork).** The game now opens as *One Piece: Grand Line Saga*: create (or randomize) your own character and adventure through the One Piece world with an AI Game Master. Meet, fight and recruit 230+ named characters with their canon personalities, sail between 50+ locations on the sea chart, and browse factions and history in the Codex. The world remembers you: a deeds ledger, fame level, faction standing and per-character memory are fed to the Game Master so people react to what you did to them and their comrades. Progress autosaves to multiple slots (Load Game), and saves can be exported/imported as `.json` files. 44 canon Devil Fruits are selectable at creation. Pick a side — your own crew, an existing crew, the Marines/World Government, Cipher Pol or the Revolutionaries — and rise through the ranks (or betray them). Take requests from characters that fit their goals, build bonds (friendship, rivalry, romance, loyalty), manage crew morale and your ship, train Haki, chase the four Road Poneglyphs, and fight with dice-based combat that respects the power scale. Every island has a four-stage story arc with a villain climax; Devil Fruit rumors send you racing rival hunters; rising bounties pop a new wanted poster; loyal crewmates open up and give personal quests; and rare world events (Buster Calls, wars, Emperor clashes, the Reverie) unfold around your choices. Progression is D&D-style: roll ability scores, level 1-20 only through real achievements (fights against stronger foes, arcs, quests, events — not grinding), pick a stat on each level-up, and your Haki is capped by your level. Each faction sees you differently, and original code-drawn art marks your first arrival on each island and first meeting with famous characters. Every island has a ruler shown on the map, and events only happen where they make sense, with omens before they begin. Fighting styles, Devil Fruits and Haki unlock named techniques (Divine Departure needs a sword, Conqueror's Haki and level 14), and you plan each fight with a dice-rolled tactic: flank, ambush, trap, study or taunt. Set your AI provider/key from **AI Settings** on the title screen. Code lives in `src/OnePiece/` (data in `src/OnePiece/data/`). The original map game is still at `?classic=1`. Character and island pictures are loaded at view time from the One Piece Wiki (onepiece.fandom.com); no images are stored in this repository, and the original code-drawn art is used when a picture is unavailable. Non-commercial fan project; ONE PIECE © Eiichiro Oda / Shueisha / Toei Animation.
+<!-- Built on Open Historia — portions © 2026 Nicholas Krol / the Open-Historia Organization, MIT (see LICENSE and src/Editor/LICENSE). -->
+<h1 align="center">One Piece: Grand Line Saga</h1>
 
-<!-- Open Historia — portions (install, Android app, hub & preset docs) © 2026 Nicholas Krol, MIT (see src/Editor/LICENSE). -->
-<h1 align="center">Open Historia</h1>
+<p align="center"><strong>An AI-narrated open-world One Piece RPG. Make your own pirate, Marine or revolutionary and write your own legend on the Grand Line.</strong></p>
 
-<div align="center">
-  <strong>An open-source, community-driven alternative to <a href="https://www.paxhistoria.co/games">Pax Historia</a>.</strong>
-</div>
-
-<br />
-
-<div align="center">
-  <!-- Discord -->
-  <a href="https://discord.gg/C3AVwHacZ4">
-    <img src="https://img.shields.io/badge/discord-join-5865F2.svg?style=flat-square&logo=discord&logoColor=white"
-      alt="Discord" />
-  </a>
-  <!-- Reddit -->
-  <a href="https://www.reddit.com/r/OpenHistoria">
-    <img src="https://img.shields.io/badge/reddit-r%2FOpenHistoria-FF4500.svg?style=flat-square&logo=reddit&logoColor=white"
-      alt="Reddit" />
-  </a>
-  <!-- License -->
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square"
-      alt="License: MIT" />
-  </a>
-  <!-- Status -->
-  <a href="#">
-    <img src="https://img.shields.io/badge/status-early%20development-orange.svg?style=flat-square"
-      alt="Early Development" />
-  </a>
-</div>
-
-<div align="center">
-  <sub>Built with ❤︎ by <a href="https://github.com/Open-Historia/open-historia/graphs/contributors">contributors</a>.
-</div>
-
-<br />
-<br />
-
-![](https://github.com/Open-Historia/open-historia/blob/main/public/screenshot.png?raw=true)
+<p align="center"><b>▶ <a href="https://rhayne1488.github.io/one-piece-rpg/">Play in your browser or on your phone</a></b><br/>
+<sub>Bring your own AI key (AI Settings on the title screen). On a phone, use "Add to Home Screen".</sub></p>
 
 ---
 
-## ✨ Features
+## What it is
 
-- __interactive world map:__ watch territory, borders, and nations shift as history unfolds
-- __ai-generated events:__ dynamic events shaped by your decisions and the state of the world
-- __diplomacy:__ negotiate with AI-controlled nations through natural language chat — click any country to talk to it or get an AI intelligence briefing
-- __ai advisor:__ consult your advisor for strategic guidance, economic analysis, and situation summaries
-- __map editor:__ a full vector map editor (draw, split, merge, paint owners, cities) built into the scenario editor — build a world and hit *Apply & Play*
-- __troops:__ deploy, move and battle armies; deployments stay pending until the AI resolves them; scenarios control which troop types exist in their era
-- __scenario hub:__ browse, vote on and import community scenarios from the in-game **Community** tab, and publish your own
-- __self-hostable:__ run your own instance with your own AI backend completely offline
+An AI Game Master narrates your story. You type what you do, and the game keeps track of the rules: your stats, crew, ship, bounty, standing with every faction and what everyone remembers about you.
 
----
+- **Your character.** Create one or randomize it. Roll D&D-style ability scores, pick a race, a fighting style and maybe a Devil Fruit. Level 1–20 only through real achievements, not grinding. Haki is capped by your level.
+- **Pick a side.** Start your own crew, join an existing one, or serve the Marines, Cipher Pol or the Revolutionaries. Rise through the ranks, or betray them.
+- **The world.** Hundreds of canon characters with their own personalities, and dozens of islands on a sea chart. Each island has a ruler and a four-stage story arc that ends with a villain. Rare world events (Buster Calls, wars, Emperor clashes, the Reverie) unfold around you.
+- **It remembers.** A deeds ledger, fame, faction standing and per-character memory are fed to the Game Master. People react to what you did to them and their friends.
+- **Your crew.** Recruit characters, give them roles, and manage morale, loyalty and your ship. Design your Jolly Roger and build a hierarchy of officers and subordinate crews.
+- **Conquest.** Defeat rival crews and take them over, capture or execute their captains, and turn conquered kingdoms into puppets.
+- **Combat.** Dice-based fights that respect the power scale. Plan with a tactic (flank, ambush, trap, study, taunt) and unlock named techniques through your style, fruit and Haki.
+- **Devil Fruits.** A codex with every fruit ranked from F to S+ tier. Chase rumors, race rival hunters and bid at auctions.
+- **The end game.** Find and claim the four Road Poneglyphs.
+- **Saves.** Autosaves to multiple slots, with checkpoints and undo. Export and import saves as `.json` files.
 
-## 🚀 Play
+## Run it on your computer
 
-### In your browser
-
-**[openhistoria.com](https://openhistoria.com)** — nothing to install. Games are saved in
-your browser, and you bring your own AI key (it goes straight to your provider, never to
-us). The world map is served by the community [content-node network](https://github.com/Open-Historia/open-historia-node).
-
-Local AI (Ollama, LM Studio) needs one extra step in the browser: the server has to allow
-the site's origin, e.g. start Ollama with `OLLAMA_ORIGINS=https://openhistoria.com`. The
-desktop app below needs no such setup.
-
-### Desktop (offline, single-player)
-
-Download **[`Open-Historia.zip`](https://github.com/Open-Historia/open-historia/releases/tag/app-stable)**
-(~186 MB — code *and* all map data), unzip it anywhere, then:
-
-- **Windows:** double-click **`Launch Open Historia.bat`**
-- **macOS:** double-click **`Launch Open Historia.command`** (first run: right-click → *Open*)
-- **Linux:** run `./"Launch Open Historia.sh"` in a terminal
-
-The launcher checks Node.js, downloads the map data, installs dependencies, builds,
-and opens the game. To update an existing install later, run the matching
-**`Update Open Historia`** script for your platform — it fetches the latest version
-while preserving your saves, scenarios, and map data.
-
-> [!TIP]
-> Run the launcher **normally** — it does not need (and works better without)
-> administrator rights: an elevated window gets the admin account's environment,
-> which can hide a Node.js that was installed for your own account.
-
-<details>
-<summary><b>Windows says "Windows cannot find …Launch Open Historia.bat"?</b></summary>
-
-The file exists — this is Windows' misleading message for a **blocked or broken
-double-click action** on batch files, usually one of:
-
-1. **A broken `ComSpec` system variable** (the launcher also warns about this
-   when started from a terminal). In a Command Prompt run `echo %ComSpec%` —
-   it must print `C:\WINDOWS\system32\cmd.exe`. If it doesn't: System
-   Properties → *Environment Variables* → *System variables* → `ComSpec` → set
-   it to `%SystemRoot%\system32\cmd.exe`, then sign out and back in. Windows
-   needs `ComSpec` to launch any double-clicked batch file, so a broken value
-   produces exactly this error.
-2. **Antivirus / SmartScreen blocking a downloaded .bat.** Before extracting,
-   right-click the downloaded ZIP → *Properties* → check **Unblock** → *OK*, then
-   extract to a simple folder like `C:\Games\Open-Historia` (not Downloads). If
-   you already extracted, do the same on `Launch Open Historia.bat` itself, and
-   check your antivirus' protection log / quarantine.
-3. **A broken .bat file association.** Open a *normal* Command Prompt, `cd` into
-   the folder and run `"Launch Open Historia.bat"` — if that works while
-   double-clicking doesn't, restore the association from an **administrator**
-   Command Prompt: `assoc .bat=batfile` and ensure the registry value
-   `HKEY_CLASSES_ROOT\batfile\shell\open\command` is exactly `"%1" %*`.
-
-Running "as administrator" sidesteps the block, but don't make that the routine —
-see the tip above.
-</details>
-
-#### Android app (thin APK)
-
-Easiest: download **`pax-historia.apk`** from the
-[**Android release**](https://github.com/Open-Historia/open-historia/releases/tag/android)
-and open it to install (allow installs from your browser when Android asks).
-It's a thin client: the game itself runs on whatever server it connects to, so you need
-one of the two:
-
-- **A desktop on the same network** running the launcher — type its address
-  (e.g. `http://192.168.1.20:3000`) into the app once; it's remembered.
-- **[Termux](https://termux.dev/) on the phone itself** running the server — the app
-  finds it on first launch by itself, no address needed.
-
-<details>
-<summary>Build the APK yourself (needs the Android SDK)</summary>
+You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/) 22 or newer.
 
 ```bash
-cd mobile
+git clone https://github.com/rhayne1488/one-piece-rpg.git
+cd one-piece-rpg
 npm install
-npx cap sync android
-cd android && ./gradlew assembleDebug   # gradlew.bat on Windows
+npm run build
+npm run electron      # desktop window
 ```
 
-The APK lands in `mobile/android/app/build/outputs/apk/debug/`. (Or open
-`mobile/android` in Android Studio and press Run.) Maintainers: the
-**Build Android APK** action in the Actions tab builds and republishes the
-release APK — run it after changing `mobile/`.
+Or run `node server/server.js` and open http://localhost:3000 in a browser. For development, `npm run dev` starts a live-reloading server at http://localhost:5173, and `npm test` runs the tests.
 
-</details>
+## Where things are
 
-### Manual
+| Path | What |
+|---|---|
+| `src/OnePiece/` | The game: rules (`state.js`), UI (`OnePieceGame.jsx`, `panels.jsx`), combat, AI prompts (`engine.js`) |
+| `src/OnePiece/data/` | Characters, islands, factions, Devil Fruits, crews |
+| `src/Game/AI/` | AI provider calls and reply parsing |
+| `server/` | Local server the desktop app runs |
+| `electron/` | Desktop app shell |
 
-Prerequisites: [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/en) 22 LTS or newer (minimum 20.19 / 22.12 — the client build runs on Vite 7, which requires it).
+The original Open Historia world-map game this was built on still opens with `?classic=1`.
 
-```bash
-git clone https://github.com/Open-Historia/open-historia.git
-cd open-historia
-node scripts/fetch-map-assets.mjs  # Download the world map data (see note below)
-npm install                        # Install dependencies (includes OpenLayers etc. for the editor)
-npm run build                      # Build the client
-node server/server.js              # Start the server
-```
+## Credits
 
-Then open **http://localhost:3000** in your browser.
+A non-commercial fan project. ONE PIECE © Eiichiro Oda / Shueisha / Toei Animation.
 
-> **Note:** the large map binaries (`*.pmtiles`, `public/assets/*-seed.*`, and
-> `server/data/scenarios/default/regions.geojson`) are **not** in the repo — they are
-> hosted as [GitHub Release assets](https://github.com/Open-Historia/open-historia/releases/tag/map-data)
-> and downloaded by `scripts/fetch-map-assets.mjs`. The launcher script for your platform
-> runs this for you automatically, so a plain ZIP download works too — no Git LFS needed.
+Character and island pictures load at view time from the [One Piece Wiki](https://onepiece.fandom.com). No images from it are stored here, and the game falls back to its own code-drawn art.
 
----
-
-## 🌍 Scenarios
-
-**Modern Day** is the only built-in scenario. All other official presets — *World War II — 1939*,
-*Medieval — 1200 AD*, *Rome — 117 AD*, *Mongol World — 1300 AD*, *New World — 1650*, and
-*Bronze Age — 1200 BC* — live on the
-[**Scenario Hub**](https://github.com/Open-Historia/Open-historia-scenarios), pinned at the top of
-the in-game **Community** tab. Import any of them with one click, or publish your own.
-
-To rebuild an official preset from source (specs live in `scripts/presets/`):
-
-```bash
-node scripts/presets/build-preset.mjs scripts/presets/wwii-1939.spec.mjs
-```
-
-To regenerate the built-in Modern Day map: `node scripts/build-default-map.mjs`
-
-## 🗺️ Map editor
-
-Open any scenario's editor and click **🗺️ Open Map Editor** (or visit
-`http://localhost:3000/?editor=1` for the standalone editor). Draw regions, split and
-merge borders freehand, paint owners, import 70k cities, sign your map, then
-**Apply & Play**.
-
-## 🖥️ Host a server node
-
-Want to help the network? Run a **content node** on your own device to cache and serve
-the game's map data to nearby players so everyone loads faster. It's a one-click install
-and deliberately safe — a node only ever serves **read-only, checksum-verified** map
-files, and never touches anyone's games, accounts, AI keys, or code.
-
-➡️ **[Set up a node → Open-Historia/open-historia-node](https://github.com/Open-Historia/open-historia-node)**
-
-Your node registers itself and starts serving players once an admin accepts it. See the
-[node README](https://github.com/Open-Historia/open-historia-node#readme) for the full
-walkthrough (including a free Cloudflare Tunnel to put it online).
+Built on [Open Historia](https://github.com/Open-Historia/open-historia) (MIT).
