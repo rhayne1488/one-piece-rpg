@@ -2826,6 +2826,7 @@ test("after beating the Marines you can march on Mary Geoise: beat Imu and the G
   const { applyEventResult, rollEvents } = await import("./events.js");
   const { canAssaultHolyLand, declareWar, holyGuard, titlesOf, pursuitEvent } = await import("./state.js");
   let s = newGame({ ...randomCharacter(), era: "present" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" }; // a pirate: the Government's own can't march on it
   s.fleet = [{ id: "u", name: "First Fleet", from: "x", leader: "x", size: 100, power: 50, order: "standby" }];
   assert.equal(canAssaultHolyLand(s), false, "the Marines must fall first");
   assert.equal(canAssaultHolyLand(migrate(JSON.parse(JSON.stringify({ ...s, deeds: [{ day: 3, text: "Sank the Marine fleet at New Marine HQ", kind: "other", targets: [], notoriety: 3 }] })))), true, "a war won in an older save counts");
