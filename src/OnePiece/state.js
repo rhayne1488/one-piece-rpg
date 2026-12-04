@@ -1132,7 +1132,10 @@ export function pursuitEvent(state, rng = Math.random) {
   // world-level threat (฿1B+), at most every 2 months, and the GM is told to send Marines otherwise.
   const elite = new Set(["cp", "worldgov", "celestial", "knights"]);
   const last = state.lastPayback || {};
+  // At the top, only the Government and other Emperors' crews would dare.
+  const peers = new Set(state.seats.emperor.filter((n) => n !== state.player.name).map((n) => findCharacter(n, state.era)?.faction));
   const enemies = Object.entries(state.factions).filter(([f, v]) => v <= -40 && !(state.wgFallen && WG_SIDE.has(f))
+    && (!isTopTier(state) || WG_SIDE.has(f) || peers.has(f))
     && (!elite.has(f) || state.player.bounty >= 1e9)
     && !(state.day - (last[f] ?? -999) < (elite.has(f) ? 60 : 21))).sort((a, b) => a[1] - b[1]);
   if (enemies.length && rng() < 0.06) {
@@ -1144,7 +1147,7 @@ export function pursuitEvent(state, rng = Math.random) {
   // Rare: about 1 turn in 20 at 8M, 1 in 10 at 1B.
   const covered = state.fleet?.some((u) => u.org && u.order === "cover");
   if (!covered && !isWorldGov(state) && !isWarlord(state) && !wgTruce(state) && !(state.wgFallen && b >= 50e6) && b > 0 && rng() < clamp(Math.log10(b) / 40 - 0.12, 0, 0.12)) {
-    if (b < 50e6) return "Bounty hunters have recognized the player's wanted poster.";
+    if (b < 50e6) return isTopTier(state) ? "" : "Bounty hunters have recognized the player's wanted poster.";
     // The Government doesn't throw its people away: after losses it waits longer, never sends nameless
     // Marines at someone far beyond them, and saves its big names for when it can win.
     const wait = wgLosses(state) >= 3 ? 60 : 20;
@@ -1859,6 +1862,10 @@ export const isWarlord = (s) => (s.seats?.warlord || []).includes(s.player.name)
 // The Government summons its Warlords only for the War of the Best (once a game); the call lasts this long.
 export const WARLORD_CALL_DAYS = 14;
 export const isEmperor = (s) => (s.seats?.emperor || []).includes(s.player.name);
+// An Emperor or anyone at that level (Admiral, Fleet Admiral, Pirate King, King of the World): no Warlord offers,
+// and ordinary crews and bounty hunters don't dare come after them.
+export const TOP_SEATS = ["emperor", "admiral", "fleetAdmiral", "pirateKing", "worldKing"];
+export const isTopTier = (s) => TOP_SEATS.some((t) => (s.seats?.[t] || []).includes(s.player.name));
 // War with the World Government: the player beat one of its people in the last 30 days
 // (since the last peace deal).
 const lastWgStrike = (s) => Math.max(-Infinity, ...s.deeds.filter((d) => d.kind === "defeated" && d.day > num(s.wgPeaceDay)
@@ -2016,7 +2023,7 @@ export function claimSeats(s, defeated) {
 const liveWarlords = (s) => s.seats.warlord.filter((n) => !["dead", "dying", "captured"].includes(s.fates?.[n]?.status) && !["deceased", "captured"].includes(s.whereabouts?.[n]));
 // The Government only recruits when a seat is open (a Warlord fell, died, was captured or stripped).
 export function warlordOfferDue(s, rng = Math.random) {
-  if (!WARLORD_ERAS.has(s.era) || isWorldGov(s) || isWarlord(s) || s.warlordOffer || s.player.bounty < 100000000) return false;
+  if (!WARLORD_ERAS.has(s.era) || isWorldGov(s) || isWarlord(s) || isTopTier(s) || s.warlordOffer || s.player.bounty < 100000000) return false;
   if (s.warlordRefused != null && s.day - s.warlordRefused < 60) return false; // they wait after a refusal
   if (liveWarlords(s).length >= 7) return false;
   return rng() < 0.25;

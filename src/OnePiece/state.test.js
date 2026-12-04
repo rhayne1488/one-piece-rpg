@@ -2903,3 +2903,22 @@ test("taking a crew takes those who escaped or were released before; not who esc
   assert.equal(st.Monet, "dead");
   assert.equal(st["Donquixote Rosinante"], "dead");
 });
+
+test("at the top (Emperor, Admiral, Pirate King…) no Warlord offers, no bounty hunters, only peers come for payback", async () => {
+  const { warlordOfferDue, pursuitEvent, isTopTier, findCharacter } = await import("./state.js");
+  let s = newGame({ ...randomCharacter(), era: "timeskip" }); // Warlords still exist
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.rival = null; s.player.bounty = 2e8; s.seats.warlord = []; // a seat open
+  assert.equal(warlordOfferDue(s, () => 0), true, "a rookie gets the offer");
+  s.seats.emperor = [...s.seats.emperor, s.player.name];
+  assert.ok(isTopTier(s));
+  assert.equal(warlordOfferDue(s, () => 0), false);
+  s.factions.kid = -80; // a lesser crew with a grudge
+  assert.equal(pursuitEvent(s, () => 0), "", "they don't dare");
+  const peer = findCharacter(s.seats.emperor[0], s.era).faction;
+  s.factions[peer] = -80;
+  assert.match(pursuitEvent(s, () => 0), /payback/, "another Emperor's crew would");
+  s.seats.emperor = s.seats.emperor.filter((n) => n !== s.player.name);
+  s.seats.pirateKing = [s.player.name];
+  assert.equal(warlordOfferDue(s, () => 0), false, "nor the Pirate King");
+});
