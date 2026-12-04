@@ -2589,6 +2589,25 @@ export const takeOverLabel = (name) => (ORGS[name] ? `Take Over the ${ORGS[name]
 export const takeOverSummary = (name) => (ORGS[name]
   ? `[ORGANIZATION — resolved by the game] With ${name} beaten, I take over the ${ORGS[name][0]} (${ORGS[name][3]}). Its people now answer to me — not as crewmates, but as my organization in the underworld. Narrate how they take the news.`
   : `[FLEET — resolved by the game] With ${name} beaten, I stand before the ${CAPTAINS[name][0]} and make them swear to sail under my flag. They are now a unit of my fleet.${SUBORDINATES[name] ? ` The crews sworn under them (${SUBORDINATES[name].map((x) => x[0]).join(", ")}) come with them, as long as their captains still live.` : ""} Narrate the scene.`);
+// Someone far weaker bows without a fight: face a captain in person and their crew joins your fleet. Emperors never
+// bow (beat them for the seat), nor does the Government's side; anyone already beaten is taken over instead.
+export const SUBMIT_GAP = 20, TOP_SUBMIT_GAP = 5; // how much stronger you must be; less once you hold a top seat
+export function canForceSubmission(s, name) {
+  const c = findCharacter(name, s.era);
+  if (!c || !(CAPTAINS[name] || ORGS[name]) || isWorldGov(s) || WG_SIDE.has(c.faction) || s.seats.emperor.includes(name)) return false;
+  if (BEATEN.has(s.fates?.[name]?.status) || s.fates?.[name]?.status === "escaped" || s.fleet.some((u) => u.from === name) || s.crew.some((m) => m.name === name) || whereOf(s, c) !== s.location) return false;
+  return powerOf(s.player) - c.power >= (isTopTier(s) ? TOP_SUBMIT_GAP : SUBMIT_GAP);
+}
+export function forceSubmission(state, name) {
+  if (!canForceSubmission(state, name)) return { state, summary: "" };
+  const s = structuredClone(state);
+  becomeCaptain(s);
+  const crews = takeCrew(s, name);
+  s.relations[name] = { ...(s.relations[name] || { attitude: 0, note: "", bond: "" }), note: "Bowed to you without a fight" };
+  s.deeds.push({ day: s.day, text: `Made ${name} submit without a fight`, kind: "other", targets: [name], notoriety: 2, location: s.location });
+  s.news.push({ day: s.day, text: `${name.toUpperCase()} BOWS TO ${s.player.name.toUpperCase()}! THE ${crews[0].toUpperCase()} NOW SAIL UNDER THEIR FLAG!` });
+  return { state: s, summary: `[SUBMISSION — resolved by the game] I'm far stronger than ${name}, and I tell them so: their ${crews.join(", ")} now sail in my fleet, without a fight. Narrate it true to ${name}'s pride: they may bristle, bargain for face or bow outright, but they submit.` };
+}
 export function intimidateCrew(state, name) {
   const s = structuredClone(state);
   if (!canIntimidate(s, name)) return s;

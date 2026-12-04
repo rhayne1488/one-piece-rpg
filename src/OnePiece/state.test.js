@@ -2794,7 +2794,7 @@ test("crew roles: Scientist and Technician are standard; a role the story gave c
 
 test("the fourth Road Poneglyph can be claimed at Lodestar, which nobody holds", async () => {
   const { canClaimPoneglyph, claimPoneglyph } = await import("./state.js");
-  const s = newGame({ ...randomCharacter(), era: "present" });
+  const s = { ...newGame({ ...randomCharacter(), era: "present" }), location: "sabaody" };
   assert.equal(canClaimPoneglyph(s, "fourth"), false, "not from afar");
   const there = { ...s, location: "lodestar" };
   assert.equal(canClaimPoneglyph(there, "fourth"), true);
@@ -2921,4 +2921,20 @@ test("at the top (Emperor, Admiral, Pirate King…) no Warlord offers, no bounty
   s.seats.emperor = s.seats.emperor.filter((n) => n !== s.player.name);
   s.seats.pirateKing = [s.player.name];
   assert.equal(warlordOfferDue(s, () => 0), false, "nor the Pirate King");
+});
+
+test("a far stronger player can make a weaker captain's crew submit without a fight; Emperors never bow", async () => {
+  const { canForceSubmission, forceSubmission, findCharacter, STAT_KEYS: KEYS } = await import("./state.js");
+  let s = newGame({ ...randomCharacter(), era: "timeskip" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.location = "amazonlily";
+  assert.equal(canForceSubmission(s, "Boa Hancock"), false, "a rookie can't");
+  s.player.level = 20; for (const k of KEYS) s.player.stats[k] = 30; s.player.haki = { armament: 5, observation: 5, conqueror: 3 };
+  assert.equal(canForceSubmission(s, "Boa Hancock"), true, "even a Warlord bows to someone far stronger");
+  assert.equal(canForceSubmission({ ...s, location: "sabaody" }, "Boa Hancock"), false, "only in person");
+  assert.equal(canForceSubmission({ ...s, fates: { "Boa Hancock": { status: "knocked out", day: 1 } } }, "Boa Hancock"), false, "beaten: take over instead");
+  const t = forceSubmission(s, "Boa Hancock").state;
+  assert.ok(t.fleet.some((u) => u.from === "Boa Hancock" && u.name === "Kuja Pirates"));
+  assert.equal(canForceSubmission(t, "Boa Hancock"), false, "once");
+  assert.equal(canForceSubmission({ ...s, location: findCharacter("Kaido", "timeskip").loc }, "Kaido"), false, "Emperors never bow");
 });
