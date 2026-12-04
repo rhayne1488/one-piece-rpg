@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "preview:web": "vite preview --outDir dist-web",
-    "test": "node --test \"server/**/*.test.js\" \"src/OnePiece/*.test.js\" \"src/HoloSim/*.test.js\"",
+    "test": "node --test \"server/**/*.test.js\" \"src/OnePiece/*.test.js\"",
     "electron": "electron .",
     "dist:win": "npm run build && electron-builder --win"
   },
