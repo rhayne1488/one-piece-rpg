@@ -449,6 +449,7 @@ export function migrate(raw) {
   s.seats.worldKing ??= [];
   // Wars won before the aftermath existed: the deed for sinking the Marine fleet says the Marines fell.
   s.marinesFell ??= s.deeds?.find((d) => d.text?.startsWith("Sank the Marine fleet at"))?.day;
+  if (s.wgFallen) takeGovernment(s); // a Government that fell before the King inherited it
   // An assault on Mary Geoise that the old clock ended before the player could reach Imu (it counted the week from
   // when the battle was due, not from arriving): once, the assault can be tried again and the erased island returns.
   const oldAssault = Array.isArray(s.majorEvents) && s.majorEvents.find((e) => e.title === "Assault on Mary Geoise" && ["It ran its course.", "The Marines were defeated."].includes(e.outcome));
@@ -2475,7 +2476,8 @@ export const isCrew = (faction) => !!faction && !NOT_A_CREW.has(faction);
 export function fleetOfficers(s, u) {
   const boss = findCharacter(u.from, s.era);
   if (!boss) return [];
-  const crew = !CREW_MEMBERS[boss.name] && (NOT_A_CREW.has(boss.faction) || WG_SIDE.has(boss.faction)) ? [boss] : crewRoster(s, boss); // a loose group's captain still serves
+  const crew = u.faction ? rosterFor(s.era).filter((c) => c.faction === u.faction && c.name !== "Imu") // a whole force: the Marines, Cipher Pol… (never the Imu you overthrew)
+    : !CREW_MEMBERS[boss.name] && (NOT_A_CREW.has(boss.faction) || WG_SIDE.has(boss.faction)) ? [boss] : crewRoster(s, boss); // a loose group's captain still serves
   // Anyone who escaped you as you took the crew (swearing revenge) doesn't serve you, even its captain; someone who
   // got away from you before then comes with the crew like everyone else.
   const since = Number(u.id?.split("-").pop());
@@ -2615,6 +2617,29 @@ export function forceSubmission(state, name) {
   s.deeds.push({ day: s.day, text: `Made ${name} submit without a fight`, kind: "other", targets: [name], notoriety: 2, location: s.location });
   s.news.push({ day: s.day, text: `${name.toUpperCase()} BOWS TO ${s.player.name.toUpperCase()}! THE ${crews[0].toUpperCase()} NOW SAIL UNDER THEIR FLAG!` });
   return { state: s, summary: `[SUBMISSION — resolved by the game] I'm far stronger than ${name}, and I tell them so: their ${crews.join(", ")} now sail in my fleet, without a fight. Narrate it true to ${name}'s pride: they may bristle, bargain for face or bow outright, but they submit.` };
+}
+// ── The King of the World inherits the fallen Government: its islands, its forces and everyone in them. ──
+export const GOV_RULERS = new Set(["worldgov", "marines", "sword", "celestial", "knights", "cp", "impeldown"]);
+const GOV_FORCES = [["worldgov", "The World Government", 300, 70], ["marines", "The Marines", 1000, 55], ["cp", "Cipher Pol", 200, 60, true], ["knights", "God's Knights", 30, 85]];
+// Mutates s; once a game. Returns the forces that joined the fleet.
+export function takeGovernment(s) {
+  if (s.govTaken) return [];
+  s.govTaken = true;
+  // Older saves freed these islands when the Government fell: they're the King's now too.
+  for (const l of Object.keys(LOCATIONS)) {
+    const now = controlOf(s, l);
+    if (GOV_RULERS.has(now) || (now === "independent" && GOV_RULERS.has(CONTROL[l]))) s.control[l] = "own";
+  }
+  const added = [];
+  for (const [f, name, size, power, org] of GOV_FORCES) {
+    if (s.fleet.some((u) => u.faction === f)) continue;
+    const head = rosterFor(s.era).filter((c) => c.faction === f && c.name !== s.player.name && c.name !== "Imu" && !s.crew.some((m) => m.name === c.name)
+      && !["dead", "dying", "captured"].includes(s.fates?.[c.name]?.status) && !["deceased", "captured"].includes(whereOf(s, c))).sort((a, b) => b.power - a.power)[0];
+    if (!head) continue;
+    s.fleet.push({ id: `${head.name}-${s.day}`, name, from: head.name, leader: head.name, size, power, order: "standby", faction: f, ...(org ? { org: true } : {}) });
+    added.push(name);
+  }
+  return added;
 }
 export function intimidateCrew(state, name) {
   const s = structuredClone(state);

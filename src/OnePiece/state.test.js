@@ -2975,3 +2975,24 @@ test("someone who escaped you once can't escape again", async () => {
   const older = won({ ...s, fates: { Kaido: { status: "escaped", day: 1 } } }, "Kaido", 94);
   assert.equal(fateChance(older, "kill"), 100, "an older save's escape counts too");
 });
+
+test("beating Imu hands the King of the World every Government island, force and officer", async () => {
+  const { applyEventResult } = await import("./events.js");
+  const { subordinates, territories, controlOf } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.location = "maryGeoise"; s.beatenFoes = ["Imu"];
+  s.bigEvent = { id: "war", holy: true, title: "Assault on Mary Geoise", desc: "x", location: "maryGeoise", day: s.day, phase: "active", startsDay: s.day, arrived: s.day, marineShips: 0 };
+  const t = applyEventResult(s, {});
+  for (const l of ["newmarineford", "loguetown", "maryGeoise"]) assert.equal(controlOf(t, l), "own", l);
+  assert.ok(territories(t).length >= 3);
+  assert.ok(["The World Government", "The Marines", "Cipher Pol", "God's Knights"].every((n) => t.fleet.some((u) => u.name === n)), t.fleet.map((u) => u.name).join());
+  const subs = subordinates(t);
+  assert.ok(subs.includes("Sakazuki") && subs.includes("Rob Lucci") && subs.includes("Saint Figarland Garling") && subs.includes("Saint Topman Warcury"), subs.join());
+  assert.ok(!subs.includes("Imu"));
+  assert.equal(controlOf(t, "alabasta"), controlOf(s, "alabasta"), "member kingdoms keep their kings");
+  // A save where the Government fell before this: freed Government islands come back as the King's.
+  const old = migrate(JSON.parse(JSON.stringify({ ...s, bigEvent: null, wgFallen: 5, control: { ...s.control, newmarineford: "independent" } })));
+  assert.equal(old.control.newmarineford, "own");
+  assert.ok(old.fleet.some((u) => u.name === "The Marines"));
+});

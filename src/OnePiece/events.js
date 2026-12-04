@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories } from "./state.js";
+import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -131,17 +131,16 @@ export function warAftermath(s, rng = Math.random) {
   s.aftermath = `WAR AFTERMATH (already applied by the game): the Marines lost the war at ${where}.${took ? ` The player now holds ${where}, the Marine headquarters.` : ""}${freed.length ? ` With their fleet gone, the Marines lost ${freed.map((l) => LOCATIONS[l].name).join(", ")}: those islands are free of Marine rule.` : ""} The player's bounty jumped, the Revolutionary Army is emboldened and the Marines are regrouping, sending no one after the player for a while. Show the world's reaction over the next scenes: the Five Elders and the Government in crisis, Admirals retreating or captured, pirates and the oppressed taking heart, the crew's celebration and what it cost.`;
 }
 
-const GOV_RULERS = new Set(["worldgov", "marines", "sword", "celestial", "knights", "cp", "impeldown"]);
 // Imu beaten in the Holy Land: the World Government falls and the player takes the Empty Throne.
 function worldFalls(s) {
-  for (const l of Object.keys(LOCATIONS)) if (GOV_RULERS.has(controlOf(s, l))) s.control[l] = "independent";
+  const forces = takeGovernment(s);
   s.control.maryGeoise = "own";
   s.seats.worldKing = [s.player.name];
   s.wgFallen = s.day;
   s.factions.revolutionary = clamp((s.factions.revolutionary || 0) + 30, -100, 100);
   s.news.push({ day: s.day, text: `THE WORLD GOVERNMENT HAS FALLEN! ${s.player.name.toUpperCase()} TAKES THE EMPTY THRONE OF MARY GEOISE!` });
   s.deeds.push({ day: s.day, text: "Toppled the World Government and took the Empty Throne", kind: "other", targets: ["Imu"], notoriety: 3, location: "maryGeoise" });
-  s.aftermath = `THE WORLD GOVERNMENT HAS FALLEN (already applied by the game): Imu is beaten and the player sits on the Empty Throne as King of the World. Every island the Government, the Marines and the Celestial Dragons held is free; the Government sends no one after anyone any more, and there are no more Buster Calls or Reveries. Show a world turned upside down: Celestial Dragons fleeing or captured, slaves freed, kingdoms choosing their own way, the remaining Marines scattering or swearing to the new order, and what the player and crew do with the throne.`;
+  s.aftermath = `THE WORLD GOVERNMENT HAS FALLEN (already applied by the game): Imu is beaten and the player sits on the Empty Throne as King of the World. Every island the Government, the Marines and the Celestial Dragons held is now the player's${forces.length ? `, and its forces (${forces.join(", ")}) answer to the player and sail in their fleet, everyone in them now the player's subordinate` : ""}. Member kingdoms keep their own kings. There are no more Buster Calls or Reveries, and no one is hunted for the Government any more. Show a world turned upside down: Celestial Dragons kneeling or fleeing, slaves freed, Marines and agents swearing to the new order (some bitterly), kingdoms deciding where they stand, and what the player and crew do with the throne.`;
 }
 // The assault failed: like God Valley, the Government wipes the battle from history and makes an example of the player.
 function godValley(s, rng) {
