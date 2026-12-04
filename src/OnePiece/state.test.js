@@ -2959,3 +2959,19 @@ test("an assault the old clock ended before arrival can be tried again, once; th
   const again = migrate(JSON.parse(JSON.stringify({ ...t, holyDone: true })));
   assert.equal(canAssaultHolyLand(again), false, "only once");
 });
+
+test("someone who escaped you once can't escape again", async () => {
+  const { startCombat, fateChance, decideFate } = await import("./combat.js");
+  const won = (s, name, power) => { const c = startCombat(s, { name, power }); return { ...c, combat: { ...c.combat, over: "won" } }; };
+  const s = { ...newGame({ ...randomCharacter(), affiliation: "Bounty Hunter" }), location: "onigashima" };
+  const first = won(s, "Kaido", 94);
+  assert.ok(fateChance(first, "capture") <= 5);
+  const fled = decideFate(first, "capture", () => 0.99);
+  assert.equal(fled.fates.Kaido.status, "escaped");
+  assert.equal(fled.escapes.Kaido, 1);
+  const again = won({ ...fled, combat: null }, "Kaido", 94);
+  assert.equal(fateChance(again, "capture"), 100);
+  assert.equal(decideFate(again, "capture", () => 0.99).fates.Kaido.status, "captured", "no second escape");
+  const older = won({ ...s, fates: { Kaido: { status: "escaped", day: 1 } } }, "Kaido", 94);
+  assert.equal(fateChance(older, "kill"), 100, "an older save's escape counts too");
+});

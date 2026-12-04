@@ -619,10 +619,13 @@ export const cantKill = (state, name) => {
   return !fighters.some((f) => (f?.haki?.conqueror || 0) >= 1);
 };
 
+// Has this person already escaped you once? (Older saves only know it from their current fate.)
+export const escapedBefore = (state, name) => (state.escapes?.[name] || 0) >= 1 || state.fates?.[name]?.status === "escaped";
 export function fateChance(state, fateId, power = state.combat.oppPower, name = state.combat.opponent) {
   const c = state.combat;
   if (fateId === "spare") return 100;
   if (fateId === "kill" && cantKill(state, name)) return 0;
+  if (escapedBefore(state, name)) return 100; // everyone gets one escape, never two
   const gap = Math.max(0, power - (c.startPower ?? powerOf(state.player)));
   const legend = Math.max(0, power - 60);
   const help = fateId === "capture" ? (state.crew.length ? 10 : 0) + (gearBonus(state.player).cuffs ? 15 : 0) : 0;
@@ -662,6 +665,7 @@ function settleFate(s, c, fate, { name, power }, chance, rng) {
   c.fateAll.push(rec);
   if (status !== "dead") c.log.push({ "knocked out": `${name} lies unconscious.`, captured: `${name} is bound and captured!`, dead: `${name} will never get up again.`, escaped: `${name} breaks free and escapes, swearing revenge!` }[status]);
   s.fates[name] = { status, day: s.day, by: fateId, location: s.location, power };
+  if (status === "escaped") s.escapes = { ...s.escapes, [name]: (s.escapes?.[name] || 0) + 1 };
   const deed = (text, kind, notoriety) => s.deeds.push({ day: s.day, text, kind, targets: [name], notoriety, location: s.location });
   // Posters say "Dead or Alive": capturing or killing pays the bounty, if you can claim it at a Marine
   // base (Government side, or not wanted yourself — like Zoro the bounty hunter).
