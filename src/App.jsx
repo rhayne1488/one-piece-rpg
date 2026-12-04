@@ -6,6 +6,7 @@ import UI from "./Game/GameUI/main.jsx";
 // Lazy so OpenLayers is only fetched when the editor is actually opened.
 const MapEditor = lazy(() => import("./Editor/MapEditor.jsx"));
 const OnePieceGame = lazy(() => import("./OnePiece/OnePieceGame.jsx"));
+const HoloSimGame = lazy(() => import("./HoloSim/HoloSimGame.jsx"));
 import StartupScreen from "./runtime/StartupScreen.jsx";
 import ErrorBoundary from "./runtime/ErrorBoundary.jsx";
 import AppUpdateBanner from "./runtime/AppUpdateBanner.jsx";
@@ -194,6 +195,7 @@ function GameApp() {
 // Standalone modes are isolated behind URL flags so the real game is untouched:
 //   ?editor=1  -> the OpenLayers map editor (author custom maps)
 //   ?classic=1 -> the original Open Historia map game (default is the One Piece RPG)
+//   ?holosim=1 -> HoloSim: Virtual Heartbeats, the hololive dating/agency sim
 // Flags are read once at render time, so hook order stays consistent.
 function App() {
   const params =
@@ -205,6 +207,15 @@ function App() {
       <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#0b1020" }} />}>
         <MapEditor />
       </Suspense>
+    );
+  }
+  if (params.has("holosim")) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#f4f7fd" }} />}>
+          <HoloSimGame />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   if (!params.has("classic")) {
