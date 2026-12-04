@@ -1248,7 +1248,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
                   onClick={() => fight({ name: "Imu", power: findCharacter("Imu", state.era)?.power ?? 99, others: holyGuard(state) })}>
                   Storm Pangaea Castle: face Imu
                 </button>
-                <small className="op-muted">The fleet guarding the Holy Land is sunk. Beat Imu before the week is out, or the Government erases you.</small>
+                <small className="op-muted">The fleet guarding the Holy Land is sunk. Beat Imu within {Math.max(1, 7 - (state.day - (state.bigEvent.arrived ?? state.day)))} more day(s), or the Government erases you.</small>
               </div>
             )}
           </div>)}

@@ -2849,7 +2849,13 @@ test("after beating the Marines you can march on Mary Geoise: beat Imu and the G
   assert.equal(pursuitEvent({ ...won, rival: null, player: { ...won.player, bounty: 3e9 } }, () => 0), "", "no one hunts the King of the World for the Government");
   assert.ok(rollEvents(won, () => 0.99).hints.some((h) => h.startsWith("THE WORLD GOVERNMENT HAS FALLEN")));
 
-  const mine = { ...s, control: { ...s.control, sabaody: "own" }, fleet: s.fleet.map((u) => ({ ...u, order: "war" })), day: s.day + 7 };
+  // The week runs from arriving, not from when the battle was due: a long voyage doesn't eat it.
+  const late = { ...s, bigEvent: { ...s.bigEvent, startsDay: s.day - 6 }, fleet: s.fleet.map((u) => ({ ...u, order: "war" })) };
+  const arrived = rollEvents(late, () => 0.99).state;
+  assert.ok(arrived.bigEvent && arrived.bigEvent.arrived === s.day && arrived.fleet.length === 1, "just arrived: the week starts now");
+  const away = rollEvents({ ...late, location: "sabaody", day: s.day + 40 }, () => 0.99).state;
+  assert.ok(!away.bigEvent && away.fleet.length === 1, "never got there: it fizzles, no God Valley");
+  const mine = { ...s, bigEvent: { ...s.bigEvent, arrived: s.day }, control: { ...s.control, sabaody: "own" }, fleet: s.fleet.map((u) => ({ ...u, order: "war" })), day: s.day + 7 };
   const lost = rollEvents(mine, () => 0).state;
   assert.equal(lost.bigEvent, null);
   assert.equal(lost.fleet.length, 0, "the war fleet is gone");
@@ -2937,4 +2943,19 @@ test("a far stronger player can make a weaker captain's crew submit without a fi
   assert.ok(t.fleet.some((u) => u.from === "Boa Hancock" && u.name === "Kuja Pirates"));
   assert.equal(canForceSubmission(t, "Boa Hancock"), false, "once");
   assert.equal(canForceSubmission({ ...s, location: findCharacter("Kaido", "timeskip").loc }, "Kaido"), false, "Emperors never bow");
+});
+
+test("an assault the old clock ended before arrival can be tried again, once; the erased island returns", async () => {
+  const { canAssaultHolyLand } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  Object.assign(s, {
+    allegiance: { ...s.allegiance, faction: "own", rank: "Captain" }, marinesFell: 3, holyDone: true, erased: ["sabaody"],
+    control: { ...s.control, sabaody: null }, majorEvents: [{ title: "Assault on Mary Geoise", outcome: "The Marines were defeated.", day: 9 }],
+    fleet: [{ id: "u-9", name: "U", from: "x", leader: "x", size: 10, power: 10, order: "standby" }],
+  });
+  const t = migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(canAssaultHolyLand(t), true);
+  assert.equal(t.control.sabaody, "own");
+  const again = migrate(JSON.parse(JSON.stringify({ ...t, holyDone: true })));
+  assert.equal(canAssaultHolyLand(again), false, "only once");
 });

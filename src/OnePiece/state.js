@@ -449,6 +449,14 @@ export function migrate(raw) {
   s.seats.worldKing ??= [];
   // Wars won before the aftermath existed: the deed for sinking the Marine fleet says the Marines fell.
   s.marinesFell ??= s.deeds?.find((d) => d.text?.startsWith("Sank the Marine fleet at"))?.day;
+  // An assault on Mary Geoise that the old clock ended before the player could reach Imu (it counted the week from
+  // when the battle was due, not from arriving): once, the assault can be tried again and the erased island returns.
+  const oldAssault = Array.isArray(s.majorEvents) && s.majorEvents.find((e) => e.title === "Assault on Mary Geoise" && ["It ran its course.", "The Marines were defeated."].includes(e.outcome));
+  if (oldAssault && s.holyDone && !s.wgFallen && !s.holyRetry && !s.bigEvent) {
+    s.holyDone = false; s.holyRetry = true;
+    for (const l of s.erased || []) if (s.control?.[l] === null) s.control[l] = "own";
+    s.erased = [];
+  }
   // Older saves may hold loose AI names ("Nami (Cat Burglar)") that showed up as duplicates.
   s.present = [...new Set((Array.isArray(s.present) ? s.present : []).map((n) => canonName(n, s.era || "present")))];
   p.techniques = Array.isArray(p.techniques) ? p.techniques.filter((t) => t && typeof t.name === "string") : [];
@@ -2678,7 +2686,7 @@ export function declareWar(state, holy = false) {
   s.bigEvent = {
     id: "war", title: holy ? "Assault on Mary Geoise" : `War at ${where}`, location: hq, day: s.day, phase: "brewing", declared: true, ...(holy ? { holy: true } : {}),
     startsDay: s.day + travelDays(s.location, hq, s) + 3, // time to get there, and for the Marines to muster
-    desc: holy ? `${s.player.name}'s fleet climbs the Red Line to storm the Holy Land. Within a week, sink the fleet guarding it, then storm Pangaea Castle and beat Imu: win and the World Government falls; fail and the Government will erase you like God Valley. The game decides how it ends: never set big_event_end for it.`
+    desc: holy ? `${s.player.name}'s fleet climbs the Red Line to storm the Holy Land. Within a week of reaching it, sink the fleet guarding it, then storm Pangaea Castle and beat Imu: win and the World Government falls; fail and the Government will erase you like God Valley. The game decides how it ends: never set big_event_end for it.`
       : `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have.`,
     omen: holy ? `God's Knights and every remaining warship gather around the Red Line: ${s.player.name} is coming for the Holy Land.`
       : `The Marines are recalling every warship to ${where}: ${s.player.name}'s fleet is coming.`,
@@ -2705,6 +2713,7 @@ export function fleetBattle(state, rng = Math.random) {
   e.marineShips ??= HQ_FLEET; // a War of the Best the player didn't start
   e.marineMax ??= e.marineShips;
   e.battleDay = s.day;
+  if (e.holy) e.arrived ??= s.day; // the week at the Holy Land starts now if it hasn't
   const vary = () => 0.75 + rng() * 0.5;
   const fire = shipGuns(s) + [...units, ...allies].reduce((n, u) => n + unitShips(u) * (4 + u.power / 5), 0);
   const theirFire = e.marineShips * 9;

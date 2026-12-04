@@ -7,7 +7,8 @@ import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, 
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
-const EVENT_DAYS = 7; // an active big event ends on its own after this many days
+export const EVENT_DAYS = 7; // an active big event ends on its own after this many days
+const HOLY_REACH_DAYS = 30; // an assault on the Holy Land that never gets there fizzles out
 
 // Big events brew for a few days (omens, rumors) before they begin, and only happen where they
 // make sense for whoever rules the island.
@@ -112,7 +113,7 @@ export function resolveMissions(s, rng = Math.random) {
 export function warAftermath(s, rng = Math.random) {
   const e = s.bigEvent;
   if (e?.id !== "war") return;
-  if (e.holy) return s.beatenFoes?.includes("Imu") ? worldFalls(s) : godValley(s, rng);
+  if (e.holy) return s.beatenFoes?.includes("Imu") ? worldFalls(s) : e.arrived != null ? godValley(s, rng) : undefined; // never got there: no God Valley
   if (e.marineShips !== 0) return;
   s.marinesFell = s.day; // the Holy Land is now in reach
   const hq = e.location, where = LOCATIONS[hq]?.name || "Marine HQ";
@@ -254,13 +255,16 @@ export function rollEvents(state, rng = Math.random) {
   }
 
   // Rare world-shaking event, at most one at a time and 20+ days apart.
+  // The assault on the Holy Land's week starts when the player gets there, however long the voyage took.
+  if (s.bigEvent?.holy && s.bigEvent.phase === "active" && s.location === s.bigEvent.location) s.bigEvent.arrived ??= s.day;
+  const holyOver = s.bigEvent?.holy && (s.bigEvent.arrived != null ? s.day - s.bigEvent.arrived >= EVENT_DAYS : s.day - s.bigEvent.startsDay >= HOLY_REACH_DAYS);
   if (s.bigEvent?.phase === "brewing" && s.day >= s.bigEvent.startsDay) {
     s.bigEvent.phase = "active";
     hints.push(`BIG EVENT BEGINS: ${s.bigEvent.title} — ${s.bigEvent.desc} Make it dramatic and let the player's choices shape how it ends.`);
-  } else if (s.bigEvent?.phase === "active" && s.day - s.bigEvent.startsDay >= EVENT_DAYS) {
+  } else if (s.bigEvent?.phase === "active" && (s.bigEvent.holy ? holyOver : s.day - s.bigEvent.startsDay >= EVENT_DAYS)) {
     // The GM forgot to close it: the event runs its course without the player.
     warAftermath(s, rng);
-    s.majorEvents.push({ title: s.bigEvent.title, outcome: s.bigEvent.marineShips === 0 ? "The Marines were defeated." : "It ran its course.", day: s.day });
+    s.majorEvents.push({ title: s.bigEvent.title, outcome: s.bigEvent.holy ? (s.bigEvent.arrived != null ? "Imu stood: the Government erased it like God Valley." : "The assault never reached the Holy Land.") : s.bigEvent.marineShips === 0 ? "The Marines were defeated." : "It ran its course.", day: s.day });
     s.news.push({ day: s.day, text: `${s.bigEvent.title.toUpperCase()} IS OVER.` });
     hints.push(`BIG EVENT OVER: ${s.bigEvent.title} has ended. Mention its aftermath briefly; don't continue it.`);
     s.lastBigEventDay = s.day;
