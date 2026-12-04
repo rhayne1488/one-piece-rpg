@@ -2821,3 +2821,37 @@ test("losing a war to the player costs the Marines their HQ and islands; the nex
   s.bigEvent.marineShips = 4;
   assert.equal(applyEventResult(s, { big_event_end: "A draw." }).control.newmarineford, undefined, "no aftermath unless the Marines lost");
 });
+
+test("after beating the Marines you can march on Mary Geoise: beat Imu and the Government falls, fail and it's God Valley", async () => {
+  const { applyEventResult, rollEvents } = await import("./events.js");
+  const { canAssaultHolyLand, declareWar, holyGuard, titlesOf, pursuitEvent } = await import("./state.js");
+  let s = newGame({ ...randomCharacter(), era: "present" });
+  s.fleet = [{ id: "u", name: "First Fleet", from: "x", leader: "x", size: 100, power: 50, order: "standby" }];
+  assert.equal(canAssaultHolyLand(s), false, "the Marines must fall first");
+  s.marinesFell = s.day;
+  assert.equal(canAssaultHolyLand(s), true);
+  s = declareWar(s, true).state;
+  assert.ok(s.bigEvent.holy && s.bigEvent.location === "maryGeoise");
+  assert.equal(canAssaultHolyLand(s), false, "once a game");
+  Object.assign(s.bigEvent, { phase: "active", startsDay: s.day, marineShips: 0 });
+  s.location = "maryGeoise";
+  assert.ok(holyGuard(s).length >= 3 && holyGuard(s).every((g) => g.name !== "Imu"));
+  assert.ok(applyEventResult(s, { big_event_end: "The player won." }).bigEvent, "the story can't end it");
+
+  const won = applyEventResult({ ...s, beatenFoes: ["Imu"] }, {});
+  assert.equal(won.bigEvent, null);
+  assert.ok(titlesOf(won).includes("worldKing"));
+  assert.equal(won.control.maryGeoise, "own");
+  assert.ok(!Object.values(won.control).some((v) => ["marines", "worldgov", "celestial"].includes(v)), "no Government island left");
+  assert.equal(pursuitEvent({ ...won, rival: null, player: { ...won.player, bounty: 3e9 } }, () => 0), "", "no one hunts the King of the World for the Government");
+  assert.ok(rollEvents(won, () => 0.99).hints.some((h) => h.startsWith("THE WORLD GOVERNMENT HAS FALLEN")));
+
+  const mine = { ...s, control: { ...s.control, sabaody: "own" }, fleet: s.fleet.map((u) => ({ ...u, order: "war" })), day: s.day + 7 };
+  const lost = rollEvents(mine, () => 0).state;
+  assert.equal(lost.bigEvent, null);
+  assert.equal(lost.fleet.length, 0, "the war fleet is gone");
+  assert.equal(lost.ship.hull, 0);
+  assert.equal(lost.control.sabaody, null, "your island is erased");
+  assert.ok(!titlesOf(lost).includes("worldKing"));
+  assert.ok(!lost.news.some((n) => /god valley/i.test(n.text)), "the press never prints it");
+});

@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty } from "./state.js";
+import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -15,19 +15,19 @@ const ruler = (s) => controlOf(s, s.location);
 export const BIG_EVENTS = [
   { id: "bustercall", local: true, title: "Buster Call", desc: "Five Vice Admirals and ten battleships are ordered to wipe the player's current island off the map.",
     omen: "Marine battleships are massing on the horizon; News Coos whisper of an order from the Five Elders.",
-    when: (s) => fameOf(s).score >= 45 && !isWorldGov(s) && !wgTruce(s) && !["marines", "celestial", "worldgov"].includes(ruler(s)) },
+    when: (s) => fameOf(s).score >= 45 && !isWorldGov(s) && !wgTruce(s) && !s.wgFallen && !["marines", "celestial", "worldgov"].includes(ruler(s)) },
   { id: "war", title: "War of the Best", desc: "The Marines and an Emperor's fleet clash in an all-out war. Everyone must choose a side.",
     omen: "Marine fleets and an Emperor's armada are gathering; the papers talk of nothing else.",
-    when: (s) => s.day >= 180 && !s.warDone }, // world-changing: once a game, like Marineford
+    when: (s) => s.day >= 180 && !s.warDone && !s.wgFallen }, // world-changing: once a game, like Marineford
   { id: "emperors", title: "Clash of Emperors", desc: "Two Emperors' crews collide. The seas shake and territories change hands.",
     omen: "Two Emperors' crews have been spotted on a collision course in the New World.", when: (s) => LOCATIONS[s.location]?.sea === "newworld" },
   { id: "reverie", title: "The Reverie", desc: "The world's kings gather at Mary Geoise. Plots, assassinations and revelations spread across the seas.",
-    omen: "Royal ships sail toward the Holy Land; rumors of secret agendas fill the papers.", when: () => true },
+    omen: "Royal ships sail toward the Holy Land; rumors of secret agendas fill the papers.", when: (s) => !s.wgFallen },
   { id: "breakout", title: "Impel Down Breakout", desc: "A mass escape from Impel Down floods the seas with legendary criminals.",
     omen: "Strange riots and quakes are reported from deep inside Impel Down.", when: () => true },
   { id: "celestial", local: true, title: "A Celestial Dragon Visits", desc: "A Celestial Dragon arrives on the player's island with an Admiral escort, enslaving anyone who displeases them.",
     omen: "Marines are clearing the streets and posting notices: a Celestial Dragon is coming.",
-    when: (s) => WG_MEMBERS.has(ruler(s)) && s.location !== "maryGeoise" },
+    when: (s) => WG_MEMBERS.has(ruler(s)) && s.location !== "maryGeoise" && !s.wgFallen },
   { id: "festival", local: true, title: "Pirates Festival", desc: "A grand pirate festival: crews from every sea race for a legendary treasure while the Marines close in.",
     omen: "Posters announce a legendary Pirates Festival; crews are flocking in.",
     when: (s) => !isWorldGov(s) && !WG_MEMBERS.has(ruler(s)) },
@@ -111,7 +111,10 @@ export function resolveMissions(s, rng = Math.random) {
 // turn's Game Master hears about it. Mutates s.
 export function warAftermath(s, rng = Math.random) {
   const e = s.bigEvent;
-  if (e?.id !== "war" || e.marineShips !== 0) return;
+  if (e?.id !== "war") return;
+  if (e.holy) return s.beatenFoes?.includes("Imu") ? worldFalls(s) : godValley(s, rng);
+  if (e.marineShips !== 0) return;
+  s.marinesFell = s.day; // the Holy Land is now in reach
   const hq = e.location, where = LOCATIONS[hq]?.name || "Marine HQ";
   const took = controlOf(s, hq) === "marines";
   if (took) s.control[hq] = "own";
@@ -125,6 +128,32 @@ export function warAftermath(s, rng = Math.random) {
   s.lastWgSend = s.day + 40; // the Marines regroup: no one is sent after the player for about two months
   s.news.push({ day: s.day, text: `THE MARINES FALL AT ${where.toUpperCase()}! ${took ? `${s.player.name.toUpperCase()} HOLDS THEIR HEADQUARTERS` : `${s.player.name.toUpperCase()}'S ARMADA RULES THE SEA`}${freed.length ? `; ${freed.map((l) => LOCATIONS[l].name.toUpperCase()).join(", ")} THROW OFF MARINE RULE` : ""}.` });
   s.aftermath = `WAR AFTERMATH (already applied by the game): the Marines lost the war at ${where}.${took ? ` The player now holds ${where}, the Marine headquarters.` : ""}${freed.length ? ` With their fleet gone, the Marines lost ${freed.map((l) => LOCATIONS[l].name).join(", ")}: those islands are free of Marine rule.` : ""} The player's bounty jumped, the Revolutionary Army is emboldened and the Marines are regrouping, sending no one after the player for a while. Show the world's reaction over the next scenes: the Five Elders and the Government in crisis, Admirals retreating or captured, pirates and the oppressed taking heart, the crew's celebration and what it cost.`;
+}
+
+const GOV_RULERS = new Set(["worldgov", "marines", "sword", "celestial", "knights", "cp", "impeldown"]);
+// Imu beaten in the Holy Land: the World Government falls and the player takes the Empty Throne.
+function worldFalls(s) {
+  for (const l of Object.keys(LOCATIONS)) if (GOV_RULERS.has(controlOf(s, l))) s.control[l] = "independent";
+  s.control.maryGeoise = "own";
+  s.seats.worldKing = [s.player.name];
+  s.wgFallen = s.day;
+  s.factions.revolutionary = clamp((s.factions.revolutionary || 0) + 30, -100, 100);
+  s.news.push({ day: s.day, text: `THE WORLD GOVERNMENT HAS FALLEN! ${s.player.name.toUpperCase()} TAKES THE EMPTY THRONE OF MARY GEOISE!` });
+  s.deeds.push({ day: s.day, text: "Toppled the World Government and took the Empty Throne", kind: "other", targets: ["Imu"], notoriety: 3, location: "maryGeoise" });
+  s.aftermath = `THE WORLD GOVERNMENT HAS FALLEN (already applied by the game): Imu is beaten and the player sits on the Empty Throne as King of the World. Every island the Government, the Marines and the Celestial Dragons held is free; the Government sends no one after anyone any more, and there are no more Buster Calls or Reveries. Show a world turned upside down: Celestial Dragons fleeing or captured, slaves freed, kingdoms choosing their own way, the remaining Marines scattering or swearing to the new order, and what the player and crew do with the throne.`;
+}
+// The assault failed: like God Valley, the Government wipes the battle from history and makes an example of the player.
+function godValley(s, rng) {
+  const lost = s.fleet.filter((u) => u.order === "war");
+  s.fleet = s.fleet.filter((u) => u.order !== "war");
+  s.ship.hull = 0;
+  raiseBounty(s, s.player.bounty * 2 + 1e9, "Attacked the Holy Land");
+  const mine = territories(s);
+  const erased = mine.length ? mine[Math.floor(rng() * mine.length)] : null;
+  if (erased) { s.control[erased] = null; s.erased = [...(s.erased || []), erased]; }
+  s.lastWgSend = -999; // no regrouping now: they come for the player
+  s.deeds.push({ day: s.day, text: `Survived the God Valley of Mary Geoise${erased ? `; ${LOCATIONS[erased].name} was erased for it` : ""}`, kind: "lost_to", targets: ["Imu"], notoriety: 1, location: s.location });
+  s.aftermath = `GOD VALLEY (already applied by the game): the assault on Mary Geoise failed. Like God Valley, the Government is erasing it from history: no newspaper prints it.${lost.length ? ` The player's fleet that sailed with them is gone (${lost.map((u) => u.name).join(", ")}).` : ""} The flagship is crippled and the crew scattered in the retreat; the player's bounty soared.${erased ? ` In revenge the Government burned ${LOCATIONS[erased].name}, the player's island, off the map with the Mother Flame: its people are gone and no one may speak of it.` : ""} Rival Emperors and the Government's strongest now join hands against the player, as Roger and Garp did against Rocks. Show the escape, the losses and the hunt that follows.`;
 }
 
 export function rollEvents(state, rng = Math.random) {
@@ -236,7 +265,7 @@ export function rollEvents(state, rng = Math.random) {
     hints.push(`BIG EVENT OVER: ${s.bigEvent.title} has ended. Mention its aftermath briefly; don't continue it.`);
     s.lastBigEventDay = s.day;
     s.bigEvent = null;
-  } else if (s.bigEvent?.phase === "active" && s.day - s.bigEvent.startsDay >= EVENT_DAYS - 2) {
+  } else if (s.bigEvent?.phase === "active" && !s.bigEvent.holy && s.day - s.bigEvent.startsDay >= EVENT_DAYS - 2) {
     hints.push(`WRAP UP: ${s.bigEvent.title} must end now. Resolve it this turn and set big_event_end.`);
   } else if (s.bigEvent?.phase === "brewing") {
     hints.push(`BREWING (starts in about ${s.bigEvent.startsDay - s.day} days): ${s.bigEvent.omen} Drop small signs of it; don't start it yet.`);
@@ -317,8 +346,10 @@ export function applyEventResult(state, result) {
     claimFruit(s, { ...rumor, seeker: rumor.seeker || "A rival" }); // the player lost the race: someone has it
   }
 
-  if (s.bigEvent?.phase !== "brewing" && s.bigEvent && typeof result?.big_event_end === "string" && result.big_event_end.trim()) {
-    const outcome = str(result.big_event_end, 200);
+  // The assault on the Holy Land is the game's to end: at once when Imu falls, else when its week runs out.
+  const ended = !s.bigEvent?.holy ? str(result?.big_event_end, 200) : s.beatenFoes?.includes("Imu") ? "Imu fell, and the World Government with it." : "";
+  if (s.bigEvent?.phase !== "brewing" && s.bigEvent && ended) {
+    const outcome = ended;
     s.majorEvents.push({ title: s.bigEvent.title, outcome, day: s.day });
     s.news.push({ day: s.day, text: `${s.bigEvent.title.toUpperCase()} ENDS: ${outcome}` });
     deed(`Took part in the ${s.bigEvent.title}: ${outcome}`, "other", [], 3);

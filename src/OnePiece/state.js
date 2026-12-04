@@ -232,7 +232,7 @@ export function renownOf(state) {
   const ladder = RANKS[state.allegiance?.faction];
   const rank = ladder ? Math.max(0, ladder.indexOf(state.allegiance.rank)) * 7 : 0;
   const seats = titlesOf(state);
-  const title = seats.includes("pirateKing") || seats.includes("emperor") ? 60 : seats.includes("warlord") ? 20 : 0;
+  const title = seats.includes("worldKing") || seats.includes("pirateKing") || seats.includes("emperor") ? 60 : seats.includes("warlord") ? 20 : 0;
   return Math.round(deeds + Math.max(bounty, rank) + title);
 }
 const FAME_TIERS = [
@@ -446,6 +446,7 @@ export function migrate(raw) {
   s.ancientWeapons = Object.fromEntries(ANCIENT_WEAPONS.map((w) => [w.id, ["rumored", "located", "claimed"].includes(s.ancientWeapons?.[w.id]) ? s.ancientWeapons[w.id] : "unknown"]));
   if (!s.seats || typeof s.seats !== "object") s.seats = structuredClone(SEATS[s.era] || SEATS.present);
   s.seats.pirateKing ??= [];
+  s.seats.worldKing ??= [];
   // Older saves may hold loose AI names ("Nami (Cat Burglar)") that showed up as duplicates.
   s.present = [...new Set((Array.isArray(s.present) ? s.present : []).map((n) => canonName(n, s.era || "present")))];
   p.techniques = Array.isArray(p.techniques) ? p.techniques.filter((t) => t && typeof t.name === "string") : [];
@@ -1125,7 +1126,7 @@ export function pursuitEvent(state, rng = Math.random) {
   // world-level threat (฿1B+), at most every 2 months, and the GM is told to send Marines otherwise.
   const elite = new Set(["cp", "worldgov", "celestial", "knights"]);
   const last = state.lastPayback || {};
-  const enemies = Object.entries(state.factions).filter(([f, v]) => v <= -40
+  const enemies = Object.entries(state.factions).filter(([f, v]) => v <= -40 && !(state.wgFallen && WG_SIDE.has(f))
     && (!elite.has(f) || state.player.bounty >= 1e9)
     && !(state.day - (last[f] ?? -999) < (elite.has(f) ? 60 : 21))).sort((a, b) => a[1] - b[1]);
   if (enemies.length && rng() < 0.06) {
@@ -1136,7 +1137,7 @@ export function pursuitEvent(state, rng = Math.random) {
   const b = state.player.bounty;
   // Rare: about 1 turn in 20 at 8M, 1 in 10 at 1B.
   const covered = state.fleet?.some((u) => u.org && u.order === "cover");
-  if (!covered && !isWorldGov(state) && !isWarlord(state) && !wgTruce(state) && b > 0 && rng() < clamp(Math.log10(b) / 40 - 0.12, 0, 0.12)) {
+  if (!covered && !isWorldGov(state) && !isWarlord(state) && !wgTruce(state) && !(state.wgFallen && b >= 50e6) && b > 0 && rng() < clamp(Math.log10(b) / 40 - 0.12, 0, 0.12)) {
     if (b < 50e6) return "Bounty hunters have recognized the player's wanted poster.";
     // The Government doesn't throw its people away: after losses it waits longer, never sends nameless
     // Marines at someone far beyond them, and saves its big names for when it can win.
@@ -2623,27 +2624,34 @@ export const warAllies = (s) => (s.allies || []).filter((n) => CAPTAINS[n] && !s
 // Your side's ships in a war: the flagship, units called to war, and allies' crews.
 export const warShips = (s) => 1 + [...s.fleet.filter((u) => u.order === "war"), ...warAllies(s)].reduce((n, u) => n + unitShips(u), 0);
 export const canDeclareWar = (s) => !isWorldGov(s) && s.fleet.length > 0 && !s.bigEvent && !s.warDone;
-export function declareWar(state) {
-  if (!canDeclareWar(state)) throw new Error("You can't start a war now.");
+// Once the Marines have lost a war to you, the Holy Land itself is in reach. Once a game.
+export const canAssaultHolyLand = (s) => !isWorldGov(s) && s.fleet.length > 0 && !s.bigEvent && !!s.marinesFell && !s.holyDone && !s.wgFallen;
+// Who stands with Imu in Pangaea Castle: the Five Elders, God's Knights and the Government's strongest still there.
+export const holyGuard = (s) => rosterFor(s.era).filter((c) => ["worldgov", "knights"].includes(c.faction) && c.name !== "Imu" && c.power >= 50
+  && whereOf(s, c) === "maryGeoise" && !["dead", "dying", "captured"].includes(s.fates?.[c.name]?.status)).slice(0, 6).map((c) => ({ name: c.name, power: c.power }));
+export function declareWar(state, holy = false) {
+  if (!(holy ? canAssaultHolyLand : canDeclareWar)(state)) throw new Error("You can't start a war now.");
   const s = structuredClone(state);
-  const hq = marineHQ(s), where = LOCATIONS[hq].name;
+  const hq = holy ? "maryGeoise" : marineHQ(s), where = LOCATIONS[hq].name;
   for (const u of s.fleet) u.order = "war";
   const allies = warAllies(s);
   for (const a of allies) { const from = whereOf(s, findCharacter(a.name, s.era)); if (LOCATIONS[from] && from !== hq) sendOnTheWay(s, a.name, from, hq); }
   const ships = warShips(s) - 1;
   s.bigEvent = {
-    id: "war", title: `War at ${where}`, location: hq, day: s.day, phase: "brewing", declared: true,
+    id: "war", title: holy ? "Assault on Mary Geoise" : `War at ${where}`, location: hq, day: s.day, phase: "brewing", declared: true, ...(holy ? { holy: true } : {}),
     startsDay: s.day + travelDays(s.location, hq, s) + 3, // time to get there, and for the Marines to muster
-    desc: `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have.`,
-    omen: `The Marines are recalling every warship to ${where}: ${s.player.name}'s fleet is coming.`,
-    marineShips: 10 + 2 * ships,
+    desc: holy ? `${s.player.name}'s fleet climbs the Red Line to storm the Holy Land. Within a week, sink the fleet guarding it, then storm Pangaea Castle and beat Imu: win and the World Government falls; fail and the Government will erase you like God Valley. The game decides how it ends: never set big_event_end for it.`
+      : `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have.`,
+    omen: holy ? `God's Knights and every remaining warship gather around the Red Line: ${s.player.name} is coming for the Holy Land.`
+      : `The Marines are recalling every warship to ${where}: ${s.player.name}'s fleet is coming.`,
+    marineShips: holy ? 15 + 3 * ships : 10 + 2 * ships,
   };
   s.bigEvent.marineMax = s.bigEvent.marineShips;
-  s.warDone = true;
+  if (holy) s.holyDone = true; else s.warDone = true;
   s.lastBigEventDay = s.day;
-  s.news.push({ day: s.day, text: `${s.player.name.toUpperCase()} DECLARES WAR ON THE WORLD GOVERNMENT!` });
-  s.deeds.push({ day: s.day, text: "Declared war on the World Government", kind: "other", targets: [], notoriety: 3, location: s.location });
-  return { state: s, summary: `[WAR — resolved by the game] I declare war on the World Government and call my whole fleet (${s.fleet.map((u) => u.name).join(", ")}: ${ships} ships) to sail on ${where}${allies.length ? `, and my allies answer the call with their crews (${allies.map((a) => `${a.name}'s ${a.crew}`).join(", ")})` : ""}; the battle begins there in about ${s.bigEvent.startsDay - s.day} days. Narrate the declaration and how the world reacts.` };
+  s.news.push({ day: s.day, text: holy ? `${s.player.name.toUpperCase()} MARCHES ON THE HOLY LAND OF MARY GEOISE!` : `${s.player.name.toUpperCase()} DECLARES WAR ON THE WORLD GOVERNMENT!` });
+  s.deeds.push({ day: s.day, text: holy ? "Marched on Mary Geoise" : "Declared war on the World Government", kind: "other", targets: [], notoriety: 3, location: s.location });
+  return { state: s, summary: `[WAR — resolved by the game] I ${holy ? "march on the Holy Land of Mary Geoise to end the World Government," : "declare war on the World Government"} and call my whole fleet (${s.fleet.map((u) => u.name).join(", ")}: ${ships} ships) to sail on ${where}${allies.length ? `, and my allies answer the call with their crews (${allies.map((a) => `${a.name}'s ${a.crew}`).join(", ")})` : ""}; the battle begins there in about ${s.bigEvent.startsDay - s.day} days. Narrate the declaration and how the world reacts.` };
 }
 // One day of the war at sea: the flagship and every unit called to war trade broadsides with the Marine
 // fleet. Ships sink, units lose men (a unit wiped out is gone), the flagship's hull takes the hits.

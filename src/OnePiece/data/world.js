@@ -657,7 +657,7 @@ export const SEATS = {
 };
 // The Warlord system only exists in these eras (abolished at Levely, 1524).
 export const WARLORD_ERAS = new Set(["romance", "timeskip"]);
-export const SEAT_TITLES = { emperor: "Emperor of the Sea", admiral: "Admiral", fleetAdmiral: "Fleet Admiral", warlord: "Warlord of the Sea", pirateKing: "Pirate King" };
+export const SEAT_TITLES = { emperor: "Emperor of the Sea", admiral: "Admiral", fleetAdmiral: "Fleet Admiral", warlord: "Warlord of the Sea", pirateKing: "Pirate King", worldKing: "King of the World" };
 
 // ── Ancient Weapons ──
 export const ANCIENT_WEAPONS = [

@@ -21,6 +21,7 @@ export const FEATS = [
   { id: "emperor", name: "Emperor of the Sea", desc: "Become one of the Four Emperors.", test: (s) => titlesOf(s).includes("emperor") },
   { id: "admiral", name: "Absolute Justice", desc: "Reach the rank of Admiral.", test: (s) => isWorldGov(s) && /^(Admiral|Fleet Admiral)$/.test(s.allegiance.rank) },
   { id: "pirate_king", name: "King of the Pirates", desc: "Reach Laugh Tale.", test: (s) => titlesOf(s).includes("pirateKing") },
+  { id: "world_king", name: "King of the World", desc: "Topple the World Government and take the Empty Throne.", test: (s) => titlesOf(s).includes("worldKing") },
   { id: "poneglyph", name: "The True History", desc: "Read a Road Poneglyph.", test: (s) => Object.values(s.poneglyphs).some(Boolean) },
   { id: "all_poneglyphs", name: "The Way to Laugh Tale", desc: "Read all four Road Poneglyphs.", test: allPoneglyphs },
   { id: "haki", name: "Haki Master", desc: "Reach Armament and Observation 3.", test: (s) => s.player.haki.armament >= 3 && s.player.haki.observation >= 3 },
@@ -66,7 +67,7 @@ export const perksFor = (hall) => LEGACY_PERKS.filter((p) => unlocked(p.unlock, 
 
 // How a game ended, in a few words.
 export function endingOf(s) {
-  if (!s.gameOver) return s.seats.pirateKing?.includes(s.player.name) ? "Became the Pirate King" : "Still sailing";
+  if (!s.gameOver) return s.seats.worldKing?.includes(s.player.name) ? "Became the King of the World" : s.seats.pirateKing?.includes(s.player.name) ? "Became the Pirate King" : "Still sailing";
   return s.player.hp <= 0 ? `Died on Day ${s.day}` : `Journey ended on Day ${s.day}`;
 }
 

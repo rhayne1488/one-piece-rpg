@@ -22,7 +22,7 @@ import { earnFeats, endingOf, featName, lockedBackground, perksFor, readHall, re
 import {
   STAT_KEYS, activeSlotId, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
-  answerWarlordOffer, attemptRecruit, canIntimidate, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, subordinateOf, subordinates, lovers, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
+  answerWarlordOffer, attemptRecruit, canIntimidate, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
 import { ApiProviderSelector, ProviderSettingsPanel } from "../Game/GameUI/settings.jsx";
 import {
@@ -1130,6 +1130,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
   const inherit = (name) => { const r = inheritWill(state, name); setState(r.state); act(r.summary, r.state); };
   const togglePin = (text) => setState({ ...state, pins: state.pins.some((x) => x.text === text) ? state.pins.filter((x) => x.text !== text) : [...state.pins, { day: state.day, text }].slice(-30) });
   const isKing = titlesOf(state).includes("pirateKing");
+  const isWorldKing = titlesOf(state).includes("worldKing");
   // Suggestions are queued into the input box; nothing runs until Enter/Act.
   const queue = (text) => {
     setInput((cur) => {
@@ -1238,6 +1239,15 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
                 </div>
               );
             })()}
+            {state.bigEvent.holy && state.location === state.bigEvent.location && state.bigEvent.marineShips === 0 && !state.beatenFoes?.includes("Imu") && (
+              <div className="op-row op-wrap">
+                <button className="op-danger" disabled={busy || !!state.combat}
+                  onClick={() => fight({ name: "Imu", power: findCharacter("Imu", state.era)?.power ?? 99, others: holyGuard(state) })}>
+                  Storm Pangaea Castle: face Imu
+                </button>
+                <small className="op-muted">The fleet guarding the Holy Land is sunk. Beat Imu before the week is out, or the Government erases you.</small>
+              </div>
+            )}
           </div>)}
         {state.arc && (
           <div className="op-banner" role="status">
@@ -1263,6 +1273,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
           {busy && <GmWriting />}
           {state.gameOver && !busy && <Epilogue state={state} ending={endingOf(state)} onInherit={inherit} />}
           {isKing && !state.legendShown && !state.gameOver && !busy && <Epilogue state={state} ending="King of the Pirates" onClose={() => setState({ ...state, legendShown: true })} />}
+          {isWorldKing && !state.worldLegendShown && !state.gameOver && !busy && <Epilogue state={state} ending="King of the World" onClose={() => setState({ ...state, worldLegendShown: true })} />}
           <div ref={logEnd} />
         </div>
         {state.warlordOffer && (
@@ -1646,7 +1657,7 @@ export default function OnePieceGame() {
       // The Hall of Legends: new feats, and a captain's entry once their story ends.
       const fresh = earnFeats(state);
       if (fresh.length) { setToast(fresh); sfx("level"); }
-      if (state.gameOver || titlesOf(state).includes("pirateKing")) recordRun(state);
+      if (state.gameOver || titlesOf(state).includes("pirateKing") || titlesOf(state).includes("worldKing")) recordRun(state);
     } catch {
       setSaveError("Couldn't save — browser storage is full. Export your save, then delete old ones.");
     }
