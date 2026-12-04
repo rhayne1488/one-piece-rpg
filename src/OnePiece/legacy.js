@@ -1,7 +1,7 @@
 // Things that outlive one game: the Hall of Legends (finished runs), feats and what they unlock, and the
 // "Previously on…" recap. Pure JS; the storage functions take an optional Storage so tests can pass a fake.
 import { ARC_STAGES } from "./events.js";
-import { allPoneglyphs, isWorldGov, territories, titlesOf } from "./state.js";
+import { allPoneglyphs, findCharacter, isWorldGov, territories, titlesOf } from "./state.js";
 import { BACKGROUNDS, LEGACY_PERKS, LOCATIONS } from "./data/world.js";
 
 const HALL_KEY = "onepiece_legends_v1";
@@ -81,7 +81,11 @@ export function runStats(s) {
   };
 }
 // The deeds worth retelling: the most notorious, newest first among equals.
-export const topDeeds = (s, n = 5) => [...s.deeds].map((d, i) => ({ d, i })).sort((a, b) => b.d.notoriety - a.d.notoriety || b.i - a.i).slice(0, n).map((x) => x.d);
+// The biggest deeds: most notorious, then against the mightiest people (an Emperor before a Vice Admiral),
+// then the earliest.
+const deedWeight = (s, d) => d.notoriety * 1000 + Math.max(0, ...(d.targets || []).map((t) => findCharacter(t, s.era)?.power || 0));
+export const topDeeds = (s, n = 5) => s.deeds.map((d, i) => ({ d, i, w: deedWeight(s, d) }))
+  .sort((a, b) => b.w - a.w || a.i - b.i).slice(0, n).map((x) => x.d);
 
 // Saves (or updates) this captain's entry in the Hall. One entry per captain of a game.
 export function recordRun(s, store = ls()) {

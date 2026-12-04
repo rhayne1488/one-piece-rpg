@@ -834,7 +834,11 @@ export function applyResult(state, result, actionText) {
       location: s.location,
     });
   }
-  s.deeds = s.deeds.slice(-MAX_DEEDS);
+  // Over the cap, forget the smallest deeds first (oldest among equals), never the legendary ones.
+  if (s.deeds.length > MAX_DEEDS) {
+    const drop = new Set(s.deeds.map((d, i) => i).sort((a, b) => s.deeds[a].notoriety - s.deeds[b].notoriety || a - b).slice(0, s.deeds.length - MAX_DEEDS));
+    s.deeds = s.deeds.filter((d, i) => !drop.has(i));
+  }
   for (const n of strList(result.news).filter((n) => !CLASSIFIED.test(n))) s.news.push({ day: s.day, text: n.slice(0, 240) });
   s.news = s.news.slice(-MAX_NEWS);
 

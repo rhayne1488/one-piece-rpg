@@ -102,3 +102,20 @@ test("runs are recorded once per captain and the recap reads the save", () => {
   assert.match(r.lines[0], /^Day 1 at /);
   assert.equal(r.deeds[0], "Day 2: Big thing");
 });
+
+test("a legend is remembered for its biggest deeds, not its latest; legendary deeds outlast the cap", () => {
+  const s = base();
+  s.deeds.push(
+    { day: 5, text: "Defeated Kaido and took his place as Emperor", notoriety: 3, kind: "defeated", targets: ["Kaido"] },
+    { day: 9, text: "Struck down Admiral Kizaru", notoriety: 3, kind: "defeated", targets: ["Borsalino"] },
+    ...Array.from({ length: 8 }, (_, i) => ({ day: 20 + i, text: `Raided a port ${i}`, notoriety: 3, kind: "other", targets: [] })),
+  );
+  const top = topDeeds(s, 3).map((d) => d.text);
+  assert.deepEqual(top.slice(0, 2), ["Defeated Kaido and took his place as Emperor", "Struck down Admiral Kizaru"]);
+  assert.equal(top[2], "Raided a port 0", "then the earliest of the rest");
+
+  for (let i = 0; i < 200; i++) s.deeds.push({ day: 30 + i, text: `Bar fight ${i}`, notoriety: 0, kind: "other", targets: [] });
+  const t = applyResult(s, { narration: "x", deeds: [{ text: "Another brawl", kind: "other", notoriety: 0 }] }, "a");
+  assert.equal(t.deeds.length, 150);
+  assert.ok(t.deeds.some((d) => d.text.startsWith("Defeated Kaido")), "the legend isn't forgotten");
+});

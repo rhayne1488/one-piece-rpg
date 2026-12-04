@@ -686,7 +686,7 @@ function settleFate(s, c, fate, { name, power }, chance, rng) {
     collect();
   } else if (status === "captured") {
     s.whereabouts[name] = "captured";
-    deed(`Captured ${name}`, "defeated", canon ? 2 : 1);
+    deed(`Captured ${name}`, "defeated", power >= 70 ? 3 : canon ? 2 : 1);
     collect();
     if (isWorldGov(s)) s.allegiance.merit += 20;
   } else if (status === "escaped") {
