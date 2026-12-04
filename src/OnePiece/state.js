@@ -2631,6 +2631,8 @@ export const canAssaultHolyLand = (s) => !isWorldGov(s) && s.fleet.length > 0 &&
 // Who stands with Imu in Pangaea Castle: the Five Elders, God's Knights and the Government's strongest still there.
 export const holyGuard = (s) => rosterFor(s.era).filter((c) => ["worldgov", "knights"].includes(c.faction) && c.name !== "Imu" && c.power >= 50
   && whereOf(s, c) === "maryGeoise" && !["dead", "dying", "captured"].includes(s.fates?.[c.name]?.status)).slice(0, 6).map((c) => ({ name: c.name, power: c.power }));
+// The defending fleets: Marine HQ's, and the bigger one guarding the Holy Land.
+export const HQ_FLEET = 20, HOLY_FLEET = 30;
 export function declareWar(state, holy = false) {
   if (!(holy ? canAssaultHolyLand : canDeclareWar)(state)) throw new Error("You can't start a war now.");
   const s = structuredClone(state);
@@ -2646,7 +2648,7 @@ export function declareWar(state, holy = false) {
       : `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have.`,
     omen: holy ? `God's Knights and every remaining warship gather around the Red Line: ${s.player.name} is coming for the Holy Land.`
       : `The Marines are recalling every warship to ${where}: ${s.player.name}'s fleet is coming.`,
-    marineShips: holy ? 15 + 3 * ships : 10 + 2 * ships,
+    marineShips: holy ? HOLY_FLEET : HQ_FLEET, // fixed, so every ship you bring helps
   };
   s.bigEvent.marineMax = s.bigEvent.marineShips;
   if (holy) s.holyDone = true; else s.warDone = true;
@@ -2666,7 +2668,7 @@ export function fleetBattle(state, rng = Math.random) {
   const s = structuredClone(state), e = s.bigEvent;
   const units = s.fleet.filter((u) => u.order === "war"), allies = warAllies(s);
   const ships = warShips(s);
-  e.marineShips ??= 10 + 2 * (ships - 1); // a War of the Best the player didn't start
+  e.marineShips ??= HQ_FLEET; // a War of the Best the player didn't start
   e.marineMax ??= e.marineShips;
   e.battleDay = s.day;
   const vary = () => 0.75 + rng() * 0.5;
@@ -2677,7 +2679,7 @@ export function fleetBattle(state, rng = Math.random) {
   const hull = Math.min(s.ship.hull, Math.round(theirFire * 0.3 * vary()));
   s.ship.hull -= hull;
   const share = theirFire / (theirFire + fire); // how much of the fight goes their way
-  const losses = units.map((u) => { const lost = Math.min(u.size, Math.max(1, Math.round(u.size * share * 0.3 * vary()))); u.size -= lost; return `${u.name} lost ${lost}`; });
+  const losses = units.map((u) => { u.max = Math.max(u.max || 0, u.size); const lost = Math.min(u.size, Math.max(1, Math.round(u.size * share * 0.3 * vary()))); u.size -= lost; return `${u.name} lost ${lost}`; });
   const gone = units.filter((u) => u.size <= 0);
   s.fleet = s.fleet.filter((u) => u.size > 0);
   for (const u of gone) s.news.push({ day: s.day, text: `The ${u.name} is wiped out in the war at ${LOCATIONS[e.location].name}.` });
@@ -2689,9 +2691,19 @@ export function fleetBattle(state, rng = Math.random) {
 }
 
 // Weekly results of standing orders. Returns report lines. Mutates s.
+// A unit's full strength: the most it has had, or its crew's canon size.
+export const fullSize = (u) => Math.max(u.max || 0, u.size, (CAPTAINS[u.from] || ORGS[u.from])?.[1] || 0);
 export function runFleetWeek(s, rng = Math.random) {
   const lines = [];
   for (const u of s.fleet) {
+    // The wounded heal and the ranks refill on their own: a quarter of full strength a week.
+    const full = fullSize(u);
+    if (u.size < full) {
+      const back = Math.min(full - u.size, Math.max(1, Math.round(full * 0.25)));
+      u.size += back;
+      lines.push(`${u.name} recovered ${back} (${u.size}/${full} strong).`);
+    }
+    u.max = full;
     if (u.order === "raid") {
       const income = Math.round(u.size * 40000 * (1 + u.power / 50));
       s.player.berries += income;
@@ -2700,6 +2712,7 @@ export function runFleetWeek(s, rng = Math.random) {
     } else if (u.order === "recruit") {
       const gained = 2 + Math.floor(rng() * 4);
       u.size += gained;
+      u.max = u.size;
       lines.push(`${u.name} recruited ${gained} new members (${u.size} strong).`);
     } else if (u.order === "intel") {
       lines.push(`${u.name} brought back intelligence from the seas.`);

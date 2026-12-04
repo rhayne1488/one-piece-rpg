@@ -2493,12 +2493,12 @@ test("declaring war calls the whole fleet; fleet battles sink Marine ships and c
   const { state: w } = declareWar(s);
   assert.ok(w.fleet.every((u) => u.order === "war"));
   assert.equal(w.bigEvent.location, marineHQ(w));
-  assert.equal(w.bigEvent.marineShips, 10 + 2 * 3); // 50 men sail 2 ships, 1 man still 1
+  assert.equal(w.bigEvent.marineShips, 20); // a fixed fleet, however many ships you bring
   assert.throws(() => declareWar(w), /can't/, "once a game");
   assert.throws(() => fleetBattle(w), /no war/, "not before it begins");
   const at = { ...w, location: w.bigEvent.location, bigEvent: { ...w.bigEvent, phase: "active" } };
   const { state: b, summary } = fleetBattle(at, () => 0.99);
-  assert.ok(b.bigEvent.marineShips < 16 && b.ship.hull < at.ship.hull, summary);
+  assert.ok(b.bigEvent.marineShips < 20 && b.ship.hull < at.ship.hull, summary);
   assert.ok(b.fleet.find((u) => u.id === "a").size < 50);
   assert.ok(!b.fleet.some((u) => u.id === "b"), "a tiny unit is wiped out");
   assert.throws(() => fleetBattle(b), /already fought today/);
@@ -2857,4 +2857,28 @@ test("after beating the Marines you can march on Mary Geoise: beat Imu and the G
   assert.equal(lost.control.sabaody, null, "your island is erased");
   assert.ok(!titlesOf(lost).includes("worldKing"));
   assert.ok(!lost.news.some((n) => /god valley/i.test(n.text)), "the press never prints it");
+});
+
+test("defending fleets have a fixed size, so a bigger fleet always helps; units heal on their own", async () => {
+  const { declareWar, fleetBattle, runFleetWeek, HQ_FLEET } = await import("./state.js");
+  const war = (n) => {
+    let s = newGame({ ...randomCharacter(), era: "present" });
+    s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" }; s.allies = [];
+    s.fleet = Array.from({ length: n }, (_, i) => ({ id: `u${i}`, name: `U${i}`, from: "x", leader: "x", size: 100, power: 50, order: "standby" }));
+    s = declareWar(s).state;
+    Object.assign(s.bigEvent, { phase: "active" }); s.location = s.bigEvent.location;
+    return s;
+  };
+  assert.equal(war(1).bigEvent.marineShips, HQ_FLEET);
+  assert.equal(war(4).bigEvent.marineShips, HQ_FLEET, "the Marines don't grow with you");
+  const sunk = (n) => fleetBattle(war(n), () => 0.5).state.bigEvent.marineShips;
+  assert.ok(sunk(4) < sunk(1), "more ships sink more");
+
+  const hurt = fleetBattle(war(1), () => 0.5).state;
+  const u = hurt.fleet[0];
+  assert.ok(u.size < 100 && u.max === 100);
+  const healed = structuredClone(hurt); runFleetWeek(healed, () => 0.99);
+  assert.equal(healed.fleet[0].size, Math.min(100, u.size + 25));
+  for (let i = 0; i < 4; i++) runFleetWeek(healed, () => 0.99);
+  assert.equal(healed.fleet[0].size, 100, "never past full strength");
 });
