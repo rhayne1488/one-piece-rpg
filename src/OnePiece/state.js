@@ -447,6 +447,8 @@ export function migrate(raw) {
   if (!s.seats || typeof s.seats !== "object") s.seats = structuredClone(SEATS[s.era] || SEATS.present);
   s.seats.pirateKing ??= [];
   s.seats.worldKing ??= [];
+  // Wars won before the aftermath existed: the deed for sinking the Marine fleet says the Marines fell.
+  s.marinesFell ??= s.deeds?.find((d) => d.text?.startsWith("Sank the Marine fleet at"))?.day;
   // Older saves may hold loose AI names ("Nami (Cat Burglar)") that showed up as duplicates.
   s.present = [...new Set((Array.isArray(s.present) ? s.present : []).map((n) => canonName(n, s.era || "present")))];
   p.techniques = Array.isArray(p.techniques) ? p.techniques.filter((t) => t && typeof t.name === "string") : [];

@@ -2828,6 +2828,7 @@ test("after beating the Marines you can march on Mary Geoise: beat Imu and the G
   let s = newGame({ ...randomCharacter(), era: "present" });
   s.fleet = [{ id: "u", name: "First Fleet", from: "x", leader: "x", size: 100, power: 50, order: "standby" }];
   assert.equal(canAssaultHolyLand(s), false, "the Marines must fall first");
+  assert.equal(canAssaultHolyLand(migrate(JSON.parse(JSON.stringify({ ...s, deeds: [{ day: 3, text: "Sank the Marine fleet at New Marine HQ", kind: "other", targets: [], notoriety: 3 }] })))), true, "a war won in an older save counts");
   s.marinesFell = s.day;
   assert.equal(canAssaultHolyLand(s), true);
   s = declareWar(s, true).state;
