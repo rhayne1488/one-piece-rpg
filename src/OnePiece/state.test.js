@@ -2791,3 +2791,33 @@ test("crew roles: Scientist and Technician are standard; a role the story gave c
   assert.equal(assignRole(s, "Nami", "Satellite").crew[1].role, "Satellite");
   assert.equal(assignRole(s, "Nami", "Emperor").crew[1].role, "Navigator", "no made-up roles from outside");
 });
+
+test("the fourth Road Poneglyph can be claimed at Lodestar, which nobody holds", async () => {
+  const { canClaimPoneglyph, claimPoneglyph } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  assert.equal(canClaimPoneglyph(s, "fourth"), false, "not from afar");
+  const there = { ...s, location: "lodestar" };
+  assert.equal(canClaimPoneglyph(there, "fourth"), true);
+  assert.equal(canClaimPoneglyph({ ...there, control: { ...s.control, lodestar: "blackbeard" } }, "fourth"), false, "someone holds it: take the island first");
+  const t = claimPoneglyph(there, "fourth").state;
+  assert.ok(t.poneglyphs.fourth || t.poneglyphRubbings.fourth);
+  assert.equal(canClaimPoneglyph({ ...there, location: "zou" }, "zou"), false, "a held island still needs taking");
+});
+
+test("losing a war to the player costs the Marines their HQ and islands; the next turn hears it", async () => {
+  const { applyEventResult, rollEvents } = await import("./events.js");
+  let s = newGame({ ...randomCharacter(), era: "present" });
+  s.location = "newmarineford";
+  s.bigEvent = { id: "war", title: "War at New Marineford", desc: "x", location: "newmarineford", day: s.day, phase: "active", startsDay: s.day, marineShips: 0, marineMax: 12 };
+  const bounty = s.player.bounty;
+  const t = migrate(JSON.parse(JSON.stringify(applyEventResult(s, { big_event_end: "The Marines broke and fled." }))));
+  assert.equal(t.bigEvent, null);
+  assert.equal(t.control.newmarineford, "own");
+  assert.ok(Object.values(t.control).filter((v) => v === "independent").length >= 1, "Marine islands break free");
+  assert.ok(t.player.bounty > bounty);
+  const next = rollEvents(t, () => 0.99);
+  assert.ok(next.hints.some((h) => h.startsWith("WAR AFTERMATH")));
+  assert.equal(next.state.aftermath, undefined, "told once");
+  s.bigEvent.marineShips = 4;
+  assert.equal(applyEventResult(s, { big_event_end: "A draw." }).control.newmarineford, undefined, "no aftermath unless the Marines lost");
+});

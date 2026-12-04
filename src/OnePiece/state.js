@@ -964,7 +964,8 @@ export function memoryOf(state, name) {
 export const canClaimPoneglyph = (s, id) => {
   const r = ROAD_PONEGLYPHS.find((x) => x.id === id);
   return !!r?.loc && !s.poneglyphs[id] && !s.poneglyphRubbings?.[id]
-    && (controlOf(s, r.loc) === "own" || (!!r.keeper && (s.fleet || []).some((u) => u.from === r.keeper)));
+    && (controlOf(s, r.loc) === "own" || (!!r.keeper && (s.fleet || []).some((u) => u.from === r.keeper))
+      || (!r.keeper && s.location === r.loc && !controlOf(s, r.loc))); // nobody holds the island: being there is enough
 };
 export function claimPoneglyph(state, id) {
   if (!canClaimPoneglyph(state, id)) return { state, summary: "" };
@@ -972,7 +973,7 @@ export function claimPoneglyph(state, id) {
   const r = ROAD_PONEGLYPHS.find((x) => x.id === id);
   const read = hasPoneglyphReader(s);
   if (read) s.poneglyphs[id] = true; else s.poneglyphRubbings[id] = true;
-  return { state: s, summary: `[ROAD PONEGLYPH — resolved by the game: ${r.name} is ${read ? "copied and READ" : "copied as a rubbing nobody aboard can read yet"}; don't list it in poneglyphs_obtained] With ${LOCATIONS[r.loc].name} in my hands, I claim ${r.name} and take a rubbing of it. Narrate it.` };
+  return { state: s, summary: `[ROAD PONEGLYPH — resolved by the game: ${r.name} is ${read ? "copied and READ" : "copied as a rubbing nobody aboard can read yet"}; don't list it in poneglyphs_obtained] At ${LOCATIONS[r.loc].name}, I claim ${r.name} and take a rubbing of it. Narrate it.` };
 }
 export const allPoneglyphs = (state) => Object.values(state.poneglyphs).every(Boolean);
 

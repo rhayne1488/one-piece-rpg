@@ -544,7 +544,7 @@ export const ROAD_PONEGLYPHS = [
   { id: "zou", name: "Zou's Road Poneglyph", loc: "zou", note: "Guarded by the Mink Tribe and the Kozuki clan's allies." },
   { id: "wholecake", name: "Big Mom's Road Poneglyph", loc: "wholecake", keeper: "Charlotte Linlin", note: "Kept in Big Mom's treasury in the Whole Cake Chateau." },
   { id: "onigashima", name: "Kaido's Road Poneglyph", loc: "onigashima", keeper: "Kaido", note: "Hidden in Onigashima's Treasure Room." },
-  { id: "fourth", name: "The Fourth Road Poneglyph", loc: null, note: "Whereabouts unknown. Rumors point to the Emperors' crews." },
+  { id: "fourth", name: "The Fourth Road Poneglyph", loc: "lodestar", note: "Hidden on Lodestar Island, the last island the Log Pose points to." },
 ];
 
 // ── Loyalty ──

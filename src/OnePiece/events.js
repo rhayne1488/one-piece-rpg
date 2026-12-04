@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit } from "./state.js";
+import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -107,6 +107,26 @@ export function resolveMissions(s, rng = Math.random) {
 }
 
 // Rolls this turn's events. Returns the updated state and hints for the GM prompt.
+// A war ends with the Marine fleet sunk: the game applies what the defeat changes, and the next
+// turn's Game Master hears about it. Mutates s.
+export function warAftermath(s, rng = Math.random) {
+  const e = s.bigEvent;
+  if (e?.id !== "war" || e.marineShips !== 0) return;
+  const hq = e.location, where = LOCATIONS[hq]?.name || "Marine HQ";
+  const took = controlOf(s, hq) === "marines";
+  if (took) s.control[hq] = "own";
+  // The Marines can't hold everything after losing their fleet: up to three of their islands break free.
+  const freed = Object.keys(LOCATIONS).filter((l) => l !== hq && controlOf(s, l) === "marines")
+    .sort(() => rng() - 0.5).slice(0, 3);
+  for (const l of freed) s.control[l] = "independent";
+  s.factions.marines = clamp((s.factions.marines || 0) - 30, -100, 100);
+  s.factions.revolutionary = clamp((s.factions.revolutionary || 0) + 15, -100, 100);
+  raiseBounty(s, s.player.bounty * 1.5 + 5e8, `Defeated the Marines at ${where}`);
+  s.lastWgSend = s.day + 40; // the Marines regroup: no one is sent after the player for about two months
+  s.news.push({ day: s.day, text: `THE MARINES FALL AT ${where.toUpperCase()}! ${took ? `${s.player.name.toUpperCase()} HOLDS THEIR HEADQUARTERS` : `${s.player.name.toUpperCase()}'S ARMADA RULES THE SEA`}${freed.length ? `; ${freed.map((l) => LOCATIONS[l].name.toUpperCase()).join(", ")} THROW OFF MARINE RULE` : ""}.` });
+  s.aftermath = `WAR AFTERMATH (already applied by the game): the Marines lost the war at ${where}.${took ? ` The player now holds ${where}, the Marine headquarters.` : ""}${freed.length ? ` With their fleet gone, the Marines lost ${freed.map((l) => LOCATIONS[l].name).join(", ")}: those islands are free of Marine rule.` : ""} The player's bounty jumped, the Revolutionary Army is emboldened and the Marines are regrouping, sending no one after the player for a while. Show the world's reaction over the next scenes: the Five Elders and the Government in crisis, Admirals retreating or captured, pirates and the oppressed taking heart, the crew's celebration and what it cost.`;
+}
+
 export function rollEvents(state, rng = Math.random) {
   const s = structuredClone(state);
   const hints = [];
@@ -210,7 +230,8 @@ export function rollEvents(state, rng = Math.random) {
     hints.push(`BIG EVENT BEGINS: ${s.bigEvent.title} — ${s.bigEvent.desc} Make it dramatic and let the player's choices shape how it ends.`);
   } else if (s.bigEvent?.phase === "active" && s.day - s.bigEvent.startsDay >= EVENT_DAYS) {
     // The GM forgot to close it: the event runs its course without the player.
-    s.majorEvents.push({ title: s.bigEvent.title, outcome: "It ran its course.", day: s.day });
+    warAftermath(s, rng);
+    s.majorEvents.push({ title: s.bigEvent.title, outcome: s.bigEvent.marineShips === 0 ? "The Marines were defeated." : "It ran its course.", day: s.day });
     s.news.push({ day: s.day, text: `${s.bigEvent.title.toUpperCase()} IS OVER.` });
     hints.push(`BIG EVENT OVER: ${s.bigEvent.title} has ended. Mention its aftermath briefly; don't continue it.`);
     s.lastBigEventDay = s.day;
@@ -240,6 +261,7 @@ export function rollEvents(state, rng = Math.random) {
     hints.push(`NEW WANTED POSTER: the player's bounty rose from ${s.bountyJump.from.toLocaleString()} to ${s.bountyJump.to.toLocaleString()} berries and the new poster just came out in the newspaper. Only people who read it know yet (the crew may spot it in the paper); most of the world still knows the old figure for about a week.`);
     s.bountyJump.told = true;
   }
+  if (s.aftermath) { hints.push(s.aftermath); delete s.aftermath; }
   return { state: s, hints, tick };
 }
 
@@ -301,6 +323,7 @@ export function applyEventResult(state, result) {
     s.news.push({ day: s.day, text: `${s.bigEvent.title.toUpperCase()} ENDS: ${outcome}` });
     deed(`Took part in the ${s.bigEvent.title}: ${outcome}`, "other", [], 3);
     gainXp(s, 120);
+    warAftermath(s);
     s.lastBigEventDay = s.day;
     s.bigEvent = null;
   }
