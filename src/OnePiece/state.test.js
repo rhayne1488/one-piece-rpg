@@ -2733,7 +2733,7 @@ test("a beaten Emperor's Road Poneglyph can be claimed once her crew is yours", 
   s.fleet = [{ id: "bm", name: "Big Mom Pirates", from: "Charlotte Linlin", leader: "Charlotte Linlin", size: 500, power: 60, order: "standby" }];
   assert.equal(canClaimPoneglyph(s, "wholecake"), true);
   assert.equal(canClaimPoneglyph(s, "onigashima"), false, "Kaido's is still his");
-  s.player.poneglyphReader = false; s.player.voice = false; s.crew = [];
+  s.player.poneglyphReader = false; s.player.voice = false; s.player.style = "swordsman"; s.crew = [];
   const t = claimPoneglyph(s, "wholecake").state;
   assert.equal(t.poneglyphRubbings.wholecake, true, "no reader: a rubbing");
   assert.equal(canClaimPoneglyph(t, "wholecake"), false);
@@ -2807,6 +2807,7 @@ test("the fourth Road Poneglyph can be claimed at Lodestar, which nobody holds",
 test("losing a war to the player costs the Marines their HQ and islands; the next turn hears it", async () => {
   const { applyEventResult, rollEvents } = await import("./events.js");
   let s = newGame({ ...randomCharacter(), era: "present" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" }; // a pirate: the Government's own have no public bounty
   s.location = "newmarineford";
   s.bigEvent = { id: "war", title: "War at New Marineford", desc: "x", location: "newmarineford", day: s.day, phase: "active", startsDay: s.day, marineShips: 0, marineMax: 12 };
   const bounty = s.player.bounty;
