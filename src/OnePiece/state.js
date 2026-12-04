@@ -1155,7 +1155,7 @@ export function pursuitEvent(state, rng = Math.random) {
   const b = state.player.bounty;
   // Rare: about 1 turn in 20 at 8M, 1 in 10 at 1B.
   const covered = state.fleet?.some((u) => u.org && u.order === "cover");
-  if (!covered && !isWorldGov(state) && !isWarlord(state) && !wgTruce(state) && !(state.wgFallen && b >= 50e6) && b > 0 && rng() < clamp(Math.log10(b) / 40 - 0.12, 0, 0.12)) {
+  if (!covered && !isWorldGov(state) && !isWarlord(state) && !wgTruce(state) && b > 0 && rng() < clamp(Math.log10(b) / 40 - 0.12, 0, 0.12)) {
     if (b < 50e6) return isTopTier(state) ? "" : "Bounty hunters have recognized the player's wanted poster.";
     // The Government doesn't throw its people away: after losses it waits longer, never sends nameless
     // Marines at someone far beyond them, and saves its big names for when it can win.
@@ -1879,7 +1879,7 @@ export const isTopTier = (s) => TOP_SEATS.some((t) => (s.seats?.[t] || []).inclu
 // (since the last peace deal).
 const lastWgStrike = (s) => Math.max(-Infinity, ...s.deeds.filter((d) => d.kind === "defeated" && d.day > num(s.wgPeaceDay)
   && d.targets.some((t) => WG_SIDE.has(findCharacter(t, s.era)?.faction))).map((d) => d.day));
-export const atWarWithWG = (s) => s.day - lastWgStrike(s) <= 30;
+export const atWarWithWG = (s) => !s.wgFallen && s.day - lastWgStrike(s) <= 30;
 // Peace talks open once a week has passed without a new strike.
 export const peaceWait = (s) => Math.max(0, lastWgStrike(s) + 7 - s.day);
 export function makePeace(state) {
@@ -1936,7 +1936,7 @@ export function crownEmperor(s) {
   return `NEW EMPEROR: the World Economy News has named the player the ${nth} Emperor of the Sea, for their ${territories(s).length} islands and their strength (the game already gave the seat and the new poster). Show the world's reaction: the other Emperors, the Government, the crew.`;
 }
 // Emperors are a balancing power: the World Government leaves them alone unless at war.
-export const wgTruce = (s) => isEmperor(s) && !atWarWithWG(s);
+export const wgTruce = (s) => !!s.wgFallen || (isEmperor(s) && !atWarWithWG(s)); // no Government left to send anyone
 
 // ── Territory: islands you rule ("own") and how you rule each one. ──
 export const RULE_STYLES = {
@@ -2390,6 +2390,7 @@ export const BOUNTY_GAP = 14, BOUNTY_NEWS_DAYS = 7;
 export const govBounty = (s) => Math.max(s.player.bounty, s.bountyPending?.to || 0);
 function setBounty(s, next, why) {
   const p = s.player;
+  if (s.wgFallen) { s.bountyPending = null; return; } // no Government left to raise it
   if (s.bountyDay != null && s.day - s.bountyDay < BOUNTY_GAP) {
     s.bountyPending = { to: Math.max(next, s.bountyPending?.to || 0), why: String(why || "").slice(0, 90) };
     return;
@@ -2407,6 +2408,7 @@ export function issuePendingBounty(s) {
 }
 // `to` is relative to the poster's figure (callers pass bounty + add); raises waiting for a poster stack on top.
 export function raiseBounty(s, to, why = "") {
+  if (s.wgFallen) return 0;
   const cur = govBounty(s);
   const next = Math.round(squeezeBounty(cur, to + cur - s.player.bounty, bountyCeiling(s)) / 1000) * 1000;
   if (next <= cur) return 0;
@@ -2620,15 +2622,17 @@ export function forceSubmission(state, name) {
 }
 // ── The King of the World inherits the fallen Government: its islands, its forces and everyone in them. ──
 export const GOV_RULERS = new Set(["worldgov", "marines", "sword", "celestial", "knights", "cp", "impeldown"]);
-const GOV_FORCES = [["worldgov", "The World Government", 300, 70], ["marines", "The Marines", 1000, 55], ["cp", "Cipher Pol", 200, 60, true], ["knights", "God's Knights", 30, 85]];
+const GOV_FORCES = [["worldgov", "The World Government", 300, 70], ["marines", "The Marines", 1000, 55], ["cp", "Cipher Pol", 200, 60, true], ["knights", "God's Knights", 30, 85], ["sword", "SWORD", 100, 65], ["impeldown", "Impel Down", 300, 50]];
 // Mutates s; once a game. Returns the forces that joined the fleet.
 export function takeGovernment(s) {
-  if (s.govTaken) return [];
-  s.govTaken = true;
-  // Older saves freed these islands when the Government fell: they're the King's now too.
-  for (const l of Object.keys(LOCATIONS)) {
-    const now = controlOf(s, l);
-    if (GOV_RULERS.has(now) || (now === "independent" && GOV_RULERS.has(CONTROL[l]))) s.control[l] = "own";
+  // Islands change hands once; forces missing from older saves are added on every load.
+  if (!s.govTaken) {
+    s.govTaken = true;
+    // Older saves freed these islands when the Government fell: they're the King's now too.
+    for (const l of Object.keys(LOCATIONS)) {
+      const now = controlOf(s, l);
+      if (GOV_RULERS.has(now) || (now === "independent" && GOV_RULERS.has(CONTROL[l]))) s.control[l] = "own";
+    }
   }
   const added = [];
   for (const [f, name, size, power, org] of GOV_FORCES) {

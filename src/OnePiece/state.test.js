@@ -2996,3 +2996,24 @@ test("beating Imu hands the King of the World every Government island, force and
   assert.equal(old.control.newmarineford, "own");
   assert.ok(old.fleet.some((u) => u.name === "The Marines"));
 });
+
+test("after the fall: SWORD and Impel Down serve the King, the bounty is frozen and no Marines come", async () => {
+  const { applyEventResult } = await import("./events.js");
+  const { subordinates, pursuitEvent, raiseBounty, issuePendingBounty } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.location = "maryGeoise"; s.beatenFoes = ["Imu"]; s.player.bounty = 3e9;
+  s.bigEvent = { id: "war", holy: true, title: "Assault on Mary Geoise", desc: "x", location: "maryGeoise", day: s.day, phase: "active", startsDay: s.day, arrived: s.day, marineShips: 0 };
+  const t = applyEventResult(s, {});
+  const subs = subordinates(t);
+  assert.ok(subs.includes("Koby") && subs.includes("Magellan"), subs.join());
+  const b = t.player.bounty;
+  assert.equal(raiseBounty(t, b + 1e9, "x"), 0);
+  t.bountyPending = { to: b * 2, why: "x" }; t.day += 30; issuePendingBounty(t);
+  const u = applyResult(t, { bounty: b * 3, deeds: [{ kind: "defeated", targets: ["Sakazuki"], text: "Beat an Admiral", notoriety: 3 }] }, "");
+  assert.equal(u.player.bounty, b, "bounty frozen");
+  for (let i = 0; i < 200; i++) assert.ok(!/Marine|Admiral|CP|Cipher/.test(pursuitEvent(u, () => 0)));
+  // An older fallen save that already had govTaken still gets the missing forces.
+  const old = migrate(JSON.parse(JSON.stringify({ ...t, fleet: t.fleet.filter((u2) => !["sword", "impeldown"].includes(u2.faction)) })));
+  assert.ok(old.fleet.some((u2) => u2.faction === "sword") && old.fleet.some((u2) => u2.faction === "impeldown"));
+});
