@@ -2324,42 +2324,55 @@ function trainOne(s, name, focus, master = false) {
 }
 
 // Trains the chosen crewmates every day until each reaches `target` (power, or Haki level) or can't
-// go further, at most 60 days. With `master`, paid sparring masters join (see masterCost). Returns the
+// go further, at most 60 days. `focus` may instead be { strength: 40, armament: 2, ... } to train
+// several at once: each day every crewmate works on all of them still short of their goal. With `master`, paid sparring masters join (see masterCost). Returns the
 // new state and a report; the UI calls it to preview the days before committing.
 const statOf = (m, focus) => (focus === "strength" ? m.power : m.haki?.[focus] || 0);
 export function trainUntil(state, names, focus, target, master = false) {
   const s = structuredClone(state);
-  const start = Object.fromEntries(names.map((n) => [n, statOf(s.crew.find((m) => m.name === n) || {}, focus)]));
-  const stuck = {};
+  const goals = typeof focus === "string" ? { [focus]: target } : focus;
+  const foci = Object.keys(goals);
+  const crewOf = (n) => s.crew.find((m) => m.name === n);
+  const start = Object.fromEntries(names.map((n) => [n, Object.fromEntries(foci.map((f) => [f, statOf(crewOf(n) || {}, f)]))]));
+  const stuck = {}; // `${name}|${focus}` → why
   let days = 0, cost = 0, duty = [];
   const ignored = [];
   while (days < 60) {
     if (days && (duty = dutyCall(s, Math.random, ignored)).length) break;
-    const todo = names.filter((n) => !stuck[n] && s.crew.some((m) => m.name === n && statOf(m, focus) < target));
-    if (!todo.length) break;
     let trained = 0;
-    for (const n of todo) {
-      const why = crewTrainBlock(s, n, focus);
-      if (why) { stuck[n] = why; continue; }
-      const m = s.crew.find((x) => x.name === n);
-      const pay = master ? masterCost(m) : 0;
-      if (s.player.berries < pay) { stuck[n] = "Out of money for the masters."; continue; }
-      s.player.berries -= pay; cost += pay;
-      trainOne(s, n, focus, master);
-      trained++;
+    for (const n of names) {
+      const m = crewOf(n);
+      if (!m) continue;
+      // Check every focus before training any: one session marks them as trained today.
+      const todo = foci.filter((f) => !stuck[`${n}|${f}`] && statOf(m, f) < goals[f]).filter((f) => {
+        const why = crewTrainBlock(s, n, f);
+        if (why) stuck[`${n}|${f}`] = why;
+        return !why;
+      });
+      for (const f of todo) {
+        const pay = master ? masterCost(m) : 0;
+        if (s.player.berries < pay) { stuck[`${n}|${f}`] = "Out of money for the masters."; continue; }
+        s.player.berries -= pay; cost += pay;
+        trainOne(s, n, f, master);
+        trained++;
+      }
     }
     if (!trained) break;
     s.day += 1; days += 1;
   }
-  const label = focus === "strength" ? "power" : `${focus} Haki`;
+  const labelOf = (f) => (f === "strength" ? "power" : `${f} Haki`);
+  const label = foci.map((f) => `${labelOf(f)} ${goals[f]}`).join(", ");
+  const reachedAll = (m) => foci.every((f) => statOf(m, f) >= goals[f]);
   const lines = names.map((n) => {
-    const m = s.crew.find((x) => x.name === n);
+    const m = crewOf(n);
     if (!m) return "";
-    const now = statOf(m, focus);
-    return `${n}: ${label} ${start[n]}→${now}${now >= target ? " ✓" : stuck[n] ? ` (stopped: ${stuck[n]})` : ""}`;
+    return `${n}: ` + foci.map((f) => {
+      const now = statOf(m, f), why = stuck[`${n}|${f}`];
+      return `${labelOf(f)} ${start[n][f]}→${now}${now >= goals[f] ? " ✓" : why ? ` (stopped: ${why})` : ""}`;
+    }).join(", ");
   }).filter(Boolean);
-  const summary = `[CREW TRAINING — resolved by the game] Over ${days} day${days === 1 ? "" : "s"} I trained ${names.join(", ")} toward ${label} ${target}${master ? ` with hired sparring masters (${cost.toLocaleString()} berries)` : ""}. ${lines.join("; ")}.${calledBack(duty, ignored)} Narrate a short training montage true to each of them; the game already advanced the days (day_advance 0).`;
-  return { state: s, days, cost, lines, reached: names.filter((n) => statOf(s.crew.find((m) => m.name === n) || {}, focus) >= target), summary };
+  const summary = `[CREW TRAINING — resolved by the game] Over ${days} day${days === 1 ? "" : "s"} I trained ${names.join(", ")} toward ${label}${master ? ` with hired sparring masters (${cost.toLocaleString()} berries)` : ""}. ${lines.join("; ")}.${calledBack(duty, ignored)} Narrate a short training montage true to each of them; the game already advanced the days (day_advance 0).`;
+  return { state: s, days, cost, lines, reached: names.filter((n) => crewOf(n) && reachedAll(crewOf(n))), summary };
 }
 export function setCrewStyle(state, name, style) {
   const s = structuredClone(state);

@@ -824,31 +824,37 @@ function TrainUntil({ state, act, busy, names, who }) {
   const [target, setTarget] = useState("");
   const [master, setMaster] = useState(false);
   const [open, setOpen] = useState(false);
-  const stat = (m) => (focus === "strength" ? m.power : m.haki?.[focus] || 0);
-  const top = Math.max(0, ...state.crew.filter((m) => names.includes(m.name)).map(stat));
+  const all = focus === "all";
+  const stat = (m, f = focus) => (f === "strength" ? m.power : m.haki?.[f] || 0);
+  const top = (f) => Math.max(0, ...state.crew.filter((m) => names.includes(m.name)).map((m) => stat(m, f)));
+  const step = (f) => (f === "strength" ? 10 : 1);
   const max = focus === "strength" ? 100 : 5;
-  const goal = Math.min(max, Number(target) || top + (focus === "strength" ? 10 : 1));
+  const goal = all ? 0 : Math.min(max, Number(target) || top(focus) + step(focus));
+  // "All three": each one aims a step past the best of the group, trained side by side every day.
+  const goals = all ? Object.fromEntries(["strength", "armament", "observation"].map((f) => [f, Math.min(f === "strength" ? 100 : 5, top(f) + step(f))])) : focus;
   if (!names.length) return null;
   const id = `until-${who.replace(/\W+/g, "-")}`;
   // Simulating the days clones the save, so only do it while this panel is open.
-  const plan = open ? trainUntil(state, names, focus, goal, master) : null;
+  const plan = open ? trainUntil(state, names, goals, goal, master) : null;
   return (
     <details className="op-until" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Train {who} until…</summary>
       {plan && <>
       <div className="op-row op-wrap">
         <select aria-label="What to train" value={focus} onChange={(e) => { setFocus(e.target.value); setTarget(""); }}>
-          <option value="strength">Power</option><option value="armament">Armament Haki</option><option value="observation">Observation Haki</option>
+          <option value="strength">Power</option><option value="armament">Armament Haki</option><option value="observation">Observation Haki</option><option value="all">All three</option>
         </select>
+        {all ? <small className="op-muted op-num">power {goals.strength}, armament {goals.armament}, observation {goals.observation}</small> : <>
         <label htmlFor={id} className="op-muted">reaches</label>
         <input id={id} type="number" inputMode="numeric" min="1" max={max} value={target === "" ? goal : target} className="op-num" style={{ width: "4.5rem" }}
           onChange={(e) => setTarget(e.target.value)} />
+        </>}
       </div>
       <label className="op-check op-until-master"><input type="checkbox" checked={master} onChange={(e) => setMaster(e.target.checked)} /> Hire sparring masters</label>
       <p className="op-muted"><small>Faster gains, ฿50,000 × their power per session.</small></p>
       <p className="op-muted op-num"><small>{plan.days ? `≈ ${plan.days} day${plan.days === 1 ? "" : "s"}${plan.cost ? ` · ${berries(plan.cost)}` : ""}` : "Nothing to gain right now."}</small></p>
       {plan.days > 0 && <ul className="op-until-list">{plan.lines.map((l) => <li key={l}><small>{l}</small></li>)}</ul>}
-      <button className="op-primary" disabled={busy || !!state.combat || !plan.days} onClick={() => act(`Train ${who} for ${plan.days} day${plan.days === 1 ? "" : "s"}`, (s) => trainUntil(s, names, focus, goal, master))}>Train for {plan.days} day{plan.days === 1 ? "" : "s"}</button>
+      <button className="op-primary" disabled={busy || !!state.combat || !plan.days} onClick={() => act(`Train ${who} for ${plan.days} day${plan.days === 1 ? "" : "s"}`, (s) => trainUntil(s, names, goals, goal, master))}>Train for {plan.days} day{plan.days === 1 ? "" : "s"}</button>
       </>}
     </details>
   );

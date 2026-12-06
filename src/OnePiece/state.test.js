@@ -1786,6 +1786,12 @@ test("train until a target, crew gear, honing, loot from famous foes, and no cre
   assert.deepEqual(plan.reached, ["Usopp", "Nami"]);
   const paid = trainUntil(s, ["Usopp"], "strength", 30, true);
   assert.ok(paid.days < plan.days && paid.cost > 0 && paid.state.player.berries === s.player.berries - paid.cost, "masters: faster, paid");
+  // Power, armament and observation side by side, every day.
+  const h = structuredClone(s);
+  h.player.haki.armament = 3; h.player.haki.observation = 3;
+  const both = trainUntil(h, ["Usopp", "Nami"], { strength: 30, armament: 1, observation: 1 });
+  assert.deepEqual(both.reached, ["Usopp", "Nami"], both.lines.join(" | "));
+  assert.ok(both.days <= plan.days, "trained together, not one after another");
   // Gear for crewmates, and the smith.
   let g = buyItem(s, "wazamono");
   g = giveGear(buyItem(g, "cutlass"), "Fine Cutlass", "Usopp");
