@@ -3455,13 +3455,13 @@ export function slayDragons(s) {
   for (const name of fresh) {
     s.slainDragons.push(name);
     s.player.berries += DRAGON_GOLD;
-    for (const [f, d] of [["revolutionary", 15], ["fishman", 10], ["kuja", 10], ["celestial", -100], ["worldgov", -30]]) if (FACTIONS[f]) s.factions[f] = clamp((s.factions[f] || 0) + d, -100, 100);
+    for (const [f, d] of [["revolutionary", 15], ["fishman", 10], ["kuja", 10], ["celestial", -100], ...(s.wgFallen ? [] : [["worldgov", -30]])]) if (FACTIONS[f]) s.factions[f] = clamp((s.factions[f] || 0) + d, -100, 100);
     s.deeds.push({ day: s.day, text: `Slew the Celestial Dragon ${name}`, kind: "other", targets: [name], notoriety: 3, location: s.location });
     s.news.push({ day: s.day, text: `A CELESTIAL DRAGON IS DEAD! ${name.toUpperCase()} SLAIN BY ${s.player.name.toUpperCase()} — THE WORLD TREMBLES, AND THE SLAVES DANCE IN THE STREETS!` });
     raiseBounty(s, s.player.bounty + 2e8, `Killed the Celestial Dragon ${name}`);
     notes.push(`_🐉 **${name} is dead.** Their slaves' collars come off, their hoard of ฿${DRAGON_GOLD.toLocaleString()} is yours, and the oppressed everywhere cheer your name. (Celestial Dragons slain: ${s.slainDragons.length})_`);
     s.aftermath = `${s.aftermath ? `${s.aftermath}
-` : ""}A CELESTIAL DRAGON WAS SLAIN (already applied by the game): ${name} is dead by the player's hand. Show the catharsis: slaves freed and weeping, crowds that dared not look up now cheering, other nobles fleeing in terror, the Government scrambling. It's a world-shaking act, and it should feel like one.`;
+` : ""}A CELESTIAL DRAGON WAS SLAIN (already applied by the game): ${name} is dead by the player's hand. Show the catharsis: slaves freed and weeping, crowds that dared not look up now cheering, other nobles fleeing in terror, ${s.wgFallen ? "and no Government left to answer for it (the player rules it now; no bounty)" : "the Government scrambling"}. It's a world-shaking act, and it should feel like one.`;
   }
   return notes;
 }

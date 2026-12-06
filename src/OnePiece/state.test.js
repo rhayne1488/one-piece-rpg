@@ -671,13 +671,16 @@ test("holding Mary Geoise lets you purge its Celestial Dragons once, sparing fri
   const { canPurgeDragons, purgeDragons } = await import("./state.js");
   const g = newGame(randomCharacter());
   assert.equal(canPurgeDragons({ ...g, location: "maryGeoise" }), false, "not yours yet");
-  const s = { ...g, location: "maryGeoise", control: { ...g.control, maryGeoise: "own" }, relations: { "Saint Mjosgard": { attitude: 60 } } };
+  // Mary Geoise is only ever yours once Imu is beaten and the Government has fallen (worldFalls).
+  const s = { ...g, location: "maryGeoise", wgFallen: g.day, control: { ...g.control, maryGeoise: "own" }, relations: { "Saint Mjosgard": { attitude: 60 } }, factions: { ...g.factions, worldgov: 50 } };
   assert.ok(canPurgeDragons(s));
   const r = purgeDragons(s).state;
   assert.equal(r.fates["Saint Charlos"].status, "dead");
   assert.notEqual(r.fates["Saint Mjosgard"]?.status, "dead", "a friend is spared");
   assert.ok(r.slainDragons.includes("Saint Charlos"));
   assert.equal(canPurgeDragons(r), false, "only once");
+  assert.equal(r.player.bounty, s.player.bounty, "the Government is yours: no bounty");
+  assert.equal(r.factions.worldgov, 50, "your own Government doesn't turn on you");
 });
 
 test("1497 has no Blackbeard or Red Hair crews, an Elbaph of children and era rulers", async () => {
