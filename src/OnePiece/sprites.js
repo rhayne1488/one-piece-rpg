@@ -452,8 +452,9 @@ export function playerRecipe(p) {
   // Choices made in the look picker win over everything guessed above.
   const l = cleanLook(p.look) || {};
   const oldSkin = r.skin;
-  // The sprite wears the portrait's hairstyle (saves from before a style got its own sprite hair kept an old one).
-  if (l.kitHair) r.hair[0] = KIT_TO_SPRITE[kitHairFor(l, p.gender)];
+  // The player (who has a gender, unlike nameless extras) wears their portrait's hairstyle, whether it was picked
+  // or worked out from older choices; anyone else keeps the sprite hair.
+  if (p.gender) r.hair[0] = KIT_TO_SPRITE[kitHairFor(l, p.gender)];
   else if (l.hair) r.hair[0] = l.hair;
   if (l.hairColor) r.hair[1] = l.hairColor;
   for (const k of ["skin", "top", "pants"]) if (l[k]) r[k] = l[k];
