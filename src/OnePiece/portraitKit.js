@@ -11,11 +11,11 @@ export const KIT_IDS = [...KIT.male, ...KIT.female].map(([id]) => id);
 export const KIT_FACE = { flat: "zoro", messy: "luffy", slick: "smoker", side: "sanji", afro: "brook", wavy: "nami", long: "robin", ponytail: "yamato", twin: "perona" };
 // Every style is that character's whole portrait, so only hair and skin colour change.
 // The chibi sprite's hair for each portrait style, so the two stay alike.
-export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", slick: "slick", side: "side", afro: "afro", wavy: "long", long: "long", ponytail: "ponytail", twin: "twin" };
+export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", slick: "slick", side: "side", afro: "afro", wavy: "wavy", long: "long", ponytail: "ponytail", twin: "twin" };
 // Older saves only have the sprite hair: pick the nearest portrait style for the body.
 const FROM_SPRITE = {
-  male: { flat: "flat", messy: "messy", spiky: "messy", flame: "messy", slick: "slick", side: "side", short: "flat", afro: "afro", curly: "messy", long: "side", ponytail: "side", twin: "side", mohawk: "messy", topknot: "slick", tuft: "flat" },
-  female: { long: "long", ponytail: "ponytail", twin: "twin", curly: "wavy", side: "long", messy: "wavy", short: "wavy", afro: "wavy" },
+  male: { flat: "flat", messy: "messy", spiky: "messy", flame: "messy", slick: "slick", side: "side", short: "flat", afro: "afro", curly: "messy", long: "side", wavy: "side", ponytail: "side", twin: "side", mohawk: "messy", topknot: "slick", tuft: "flat" },
+  female: { long: "long", wavy: "wavy", ponytail: "ponytail", twin: "twin", curly: "wavy", side: "long", messy: "wavy", short: "wavy", afro: "wavy" },
 };
 
 // Outfits per body for the pixel sprite (sprites.js), tinted by the Top colour.

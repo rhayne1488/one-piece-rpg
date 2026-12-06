@@ -61,6 +61,18 @@ const HAIR = {
   spiky(g, c) { cap(g, c); for (const x of [6, 9, 12]) spike(g, x, c); put(g, 3, 3, c); put(g, 16, 3, c); put(g, 3, 4, c); put(g, 16, 4, c); fringe(g, c, [6, 9, 13], [8, 11]); shine(g, c); },
   flame(g, c) { cap(g, c); for (const x of [5, 8, 11, 14]) spike(g, x, c, 1); fill(g, 4, 3, 4, 3, c); fill(g, 15, 3, 15, 3, c); fringe(g, c, [6, 10, 13], [8]); shine(g, c); },
   long(g, c) { cap(g, c); fringe(g, c, [6, 10, 13], [8, 11]); fill(g, 4, 8, 5, 11, c); fill(g, 14, 8, 15, 11, c); fill(g, 4, 12, 4, 15, c); fill(g, 15, 12, 15, 15, c); fill(g, 3, 6, 3, 13, tint(c, -0.15)); fill(g, 16, 6, 16, 13, tint(c, -0.15)); shine(g, c); },
+  // Long wavy hair (Nami): parted bangs that leave the face open, falling outside the cheeks to the chest in waves.
+  wavy(g, c) {
+    const d = tint(c, -0.2);
+    fill(g, 7, 2, 12, 2, c); fill(g, 5, 3, 14, 3, c); fill(g, 4, 4, 15, 5, c);
+    for (const [x, y] of [[6, 6], [7, 6], [6, 7], [5, 6], [5, 7]]) mirror(g, x, y, c); // bangs parted in the middle
+    // Two strands a side fall past the shoulders: the outer one waves out and back, the inner one is shaded.
+    for (let y = 6; y <= 14; y++) { mirror(g, 4, y, y % 4 === 1 ? d : c); mirror(g, 3, y, y % 4 === 3 ? d : c); }
+    for (const y of [9, 10, 14]) mirror(g, 2, y, c);
+    mirror(g, 3, 15, c); mirror(g, 2, 15, d); mirror(g, 4, 15, d); // curled tips
+    mirror(g, 5, 11, d); // hair behind the jaw, so no outline speck in the gap
+    shine(g, c);
+  },
   side(g, c) { cap(g, c); fill(g, 5, 6, 11, 6, c); fill(g, 5, 7, 9, 7, c); fill(g, 5, 8, 8, 8, c); fill(g, 5, 9, 7, 9, tint(c, -0.22)); put(g, 13, 6, c); shine(g, c); },
   afro(g, c) {
     fill(g, 6, 0, 13, 0, c); fill(g, 4, 1, 15, 1, c); fill(g, 3, 2, 16, 5, c); fill(g, 3, 6, 5, 7, c); fill(g, 14, 6, 16, 7, c); fill(g, 6, 6, 13, 6, c);
@@ -215,7 +227,7 @@ const K = "#1a1a1a";
 export const RECIPES = {
   "Monkey D. Luffy": { top: "#d62828", open: true, pants: "#3d6fb6", legs: SKIN, shoes: "#c99a5b", hair: ["messy", K], hat: "straw", extras: ["scar"], details: [["sash", "#f2d16b"], ["cuffs", "#a8c8ef"], ["buttons", "#f2d16b"]] },
   "Roronoa Zoro": { top: "#4a6b4a", open: true, pants: "#2f5d3a", shoes: K, hair: ["flat", "#5cb85c"], extras: ["closedLeft", "swords", ["earrings"]], coverLeft: true, details: [["kimono", SKIN, "#2a4a2a"], ["sash", "#5cb85c"]] },
-  Nami: { top: "#f2f2f2", pants: "#f2f2f2", skirt: true, legs: SKIN, shoes: "#c99a5b", hair: ["long", "#f28c28"], blush: true, extras: ["staff"], details: [["vneck", SKIN], ["belt", "#8b5a2b", "#d4a017"], ["hem", "#e0e0e0"]] },
+  Nami: { top: SKIN, pants: "#3d6fb6", shoes: "#c99a5b", hair: ["wavy", "#f28c28"], blush: true, extras: ["staff"], details: [["bikini", "#5cb85c"], ["belt", "#8b5a2b", "#d4a017"]] }, // after the timeskip: bikini top and jeans
   Usopp: { top: "#c98d5a", open: true, pants: "#f2d16b", shoes: "#5b3a1a", skin: "#c98d5a", hair: ["afro", K], hat: ["bandana", "#c99a5b"], extras: [["nose", "#b07a48"]], details: [["straps", "#8b5a2b"], ["pantStripes", "#d4a017"]] },
   "Vinsmoke Sanji": { top: "#1f2a44", pants: "#1f2a44", shoes: K, hair: ["side", "#f3d34a"], coverLeft: true, extras: ["smoke"], details: [["suit", "#7ec8f0", K], ["buttons", "#c9ccd1"]] },
   "Nico Robin": { top: "#f2f2f2", pants: "#2b3a67", shoes: K, hair: ["long", K], coat: "#a891d8", extras: [["fur", "#c4b2ea"]], details: [["vneck", SKIN], ["belt", "#5b3a1a"]] },
@@ -523,7 +535,7 @@ export function shipPaths() {
 
 // Choices for the player's own sprite (character creation and Bounty & Profile). Each is [label, value].
 export const LOOK = {
-  hair: [["Short", "short"], ["Messy", "messy"], ["Spiky", "spiky"], ["Flat", "flat"], ["Slicked back", "slick"], ["Long", "long"], ["Ponytail", "ponytail"], ["Twin tails", "twin"], ["Curly", "curly"], ["Afro", "afro"], ["Over one eye", "side"], ["Mohawk", "mohawk"], ["Topknot", "topknot"], ["Flame", "flame"]],
+  hair: [["Short", "short"], ["Messy", "messy"], ["Spiky", "spiky"], ["Flat", "flat"], ["Slicked back", "slick"], ["Long", "long"], ["Long & wavy", "wavy"], ["Ponytail", "ponytail"], ["Twin tails", "twin"], ["Curly", "curly"], ["Afro", "afro"], ["Over one eye", "side"], ["Mohawk", "mohawk"], ["Topknot", "topknot"], ["Flame", "flame"]],
   hairColor: [["Black", K], ["Brown", "#5b3a1a"], ["Caramel", "#c99a5b"], ["Blond", "#f3d34a"], ["Orange", "#f28c28"], ["Red", "#c0392b"], ["Pink", "#f19ec2"], ["Purple", "#7a3aa8"], ["Blue", "#3fa7ff"], ["Navy", "#2b3a67"], ["Green", "#5cb85c"], ["Gray", "#9a9a9a"], ["White", "#f2f2f2"]],
   skin: [["Fair", "#f9d3c0"], ["Light", "#f6c9a0"], ["Tan", "#e8b48a"], ["Brown", "#c98d5a"], ["Dark", "#8d5a3b"], ["Fish-Man blue", "#5a9bd5"]],
   top: [["Red", "#d62828"], ["Orange", "#f08a24"], ["Yellow", "#f2d16b"], ["Green", "#3b7d4a"], ["Teal", "#2a9d8f"], ["Blue", "#2b4a8b"], ["Purple", "#6a3d9a"], ["Pink", "#f19ec2"], ["White", "#f2f2f2"], ["Gray", "#6b6b78"], ["Black", "#24222e"], ["Brown", "#8b5a2b"]],
