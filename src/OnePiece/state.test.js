@@ -3086,3 +3086,11 @@ test("lovers get a tendency; killing a Celestial Dragon frees, pays and is a fea
   s.player.stats.intellect = 18; s.player.stats.charisma = 18;
   assert.ok(intXp(s) > 1.2 && chaDiscount(s) === 0.16);
 });
+
+test("places on an island: a head-to button sets where you are; landing elsewhere starts at the harbour", () => {
+  const s = { ...newGame(randomCharacter()), location: "dawn" };
+  const t = applyResult(s, {}, "I head to Mt. Colubo.");
+  assert.equal(t.spot, "Mt. Colubo");
+  assert.equal(applyResult(t, { spot: "Not a place" }, "").spot, "Mt. Colubo");
+  assert.equal(applyResult({ ...t, location: "shells" }, {}, "").spot, "Mt. Colubo", "same island keeps it");
+});

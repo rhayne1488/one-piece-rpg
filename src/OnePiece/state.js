@@ -8,7 +8,7 @@ import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { castIn, speakersIn } from "./story.js";
 import {
   AFFILIATION_START, AFFILIATIONS, BACKGROUNDS, LEGACY_PERKS, BONDS, CANON_FRUITS, CREW_ROLES, DREAMS, FACTIONS, LOCATIONS, ORIGINS, RACES,
-  ROAMERS, FRUIT_MOTIVES, TIES, ANCIENT_WEAPONS, MISSIONS, CAPTAINS, CREW_MEMBERS, SUBORDINATES, CHARACTER_LOYALTY, CONTROL, FLEET_ORDERS, ORGS, DIFFICULTIES, LOYALTY_RULES, PONEGLYPH_READERS, SEATS, SHOP, WARLORD_ERAS, RANDOM_FRUITS, RANDOM_FRUIT_DESC, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE, WG_MEMBERS, WG_SIDE, seaFoes, LOOT,
+  ROAMERS, PLACES, FRUIT_MOTIVES, TIES, ANCIENT_WEAPONS, MISSIONS, CAPTAINS, CREW_MEMBERS, SUBORDINATES, CHARACTER_LOYALTY, CONTROL, FLEET_ORDERS, ORGS, DIFFICULTIES, LOYALTY_RULES, PONEGLYPH_READERS, SEATS, SHOP, WARLORD_ERAS, RANDOM_FRUITS, RANDOM_FRUIT_DESC, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE, WG_MEMBERS, WG_SIDE, seaFoes, LOOT,
 } from "./data/world.js";
 
 export const SAVE_VERSION = 3;
@@ -943,7 +943,11 @@ export function applyResult(state, result, actionText) {
     s.seats.warlord = s.seats.warlord.filter((n) => n !== p.name);
     s.news.push({ day: s.day, text: `The World Government REVOKES ${p.name}'s Warlord title!` });
   }
-  if (s.location !== state.location) s.arrivedDay = s.day; // island heat starts over
+  if (s.location !== state.location) { s.arrivedDay = s.day; s.spot = ""; } // island heat starts over; you land at the harbour
+  // Where on the island: the story's "spot", or a "head to" button (the game's call, so it always takes).
+  const places = PLACES[s.location] || [];
+  const spot = places.find((pl) => pl === str(result.spot, 80)) || places.find((pl) => String(actionText || "").includes(`I head to ${pl}`));
+  if (spot) s.spot = spot;
   if (s.location === "laughtale" && !s.seats.pirateKing.includes(p.name) && !isWorldGov(s)) {
     s.seats.pirateKing = [p.name];
     s.news.push({ day: s.day, text: `${p.name.toUpperCase()} HAS REACHED LAUGH TALE — A NEW PIRATE KING!` });
@@ -3314,7 +3318,7 @@ const ORDER_GAP = 5, ORDER_MAX = 2;
 function wantedPirates(s) {
   const me = powerOf(s.player), mine = new Set([...s.crew.map((m) => m.name), ...subordinates(s), ...allAllies(s)]);
   return rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.bounty > 0 && c.power <= me + 10 && !mine.has(c.name)
-    && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && !s.orders.some((o) => o.target === c.name));
+    && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && whereOf(s, c) !== "impeldown" && !s.orders.some((o) => o.target === c.name)); // jailed pirates are already caught
 }
 // Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
 export function runOrders(s, rng = Math.random) {

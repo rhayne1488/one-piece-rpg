@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import "./onepiece.css";
 import { nextSong, playMusic, sfx } from "./audio.js";
 import {
-  AFFILIATIONS, BACKGROUNDS, CANON_FRUITS, CAPTAINS, ORGS, CONTROL_COLOR, DIFFICULTIES, DREAMS, SEAT_TITLES, SHOP, ERAS, FACTIONS, HISTORY, LOCATIONS, MINORS, ORIGINS, RACES, RANDOM_FRUITS, ROAD_PONEGLYPHS, SEAS, STYLES, TACTICS, WG_SIDE,
+  AFFILIATIONS, BACKGROUNDS, CANON_FRUITS, CAPTAINS, ORGS, CONTROL_COLOR, DIFFICULTIES, DREAMS, SEAT_TITLES, SHOP, ERAS, FACTIONS, HISTORY, LOCATIONS, PLACES, MINORS, ORIGINS, RACES, RANDOM_FRUITS, ROAD_PONEGLYPHS, SEAS, STYLES, TACTICS, WG_SIDE,
 } from "./data/world.js";
 import { rawReplyOf, runTurn } from "./engine.js";
 import { alliesHere, combatSummary, duelChance, fruitKey, fruitPassive, groupPower, hasShip, startCombat, startTrial } from "./combat.js";
@@ -483,6 +483,25 @@ function TerritoryLegend({ state, territory, setTerritory }) {
   );
 }
 
+// The chart's fixed geography, drawn once: each island a rough landmass in its biome's land colour (the same shape
+// every time, from a hash of its id), the Red Line a rugged ridge, and a faint grid of meridians.
+const hashOf = (t) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+function blob(id, x, y, r) {
+  let h = hashOf(id);
+  return Array.from({ length: 10 }, (_, i) => {
+    h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+    const a = (i / 10) * Math.PI * 2, k = r * (0.65 + ((h >>> 8) % 1000) / 1000 * 0.55);
+    return `${(x + Math.cos(a) * k * 1.35).toFixed(1)},${(y + Math.sin(a) * k).toFixed(1)}`;
+  }).join(" ");
+}
+const ridge = (x0, x1) => { let h = hashOf(`ridge${x0}`); const jag = () => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return ((h >>> 8) % 7) - 3; };
+  const left = Array.from({ length: 31 }, (_, i) => `${x0 + jag()},${i * 20}`), right = Array.from({ length: 31 }, (_, i) => `${x1 + jag()},${600 - i * 20}`);
+  return [...left, ...right].join(" "); };
+const CHART_LAND = Object.values(LOCATIONS).filter((l) => !["redline", "sky"].includes(l.sea) && !["baratie", "germa", "thriller", "fishman", "impeldown"].includes(l.id))
+  .map((l) => ({ id: l.id, pts: blob(l.id, l.x, l.y, ["laughtale", "wano", "alabasta", "wholecake", "elbaf", "dressrosa", "sabaody"].includes(l.id) ? 13 : 9), land: sceneColors(l.id)[3] }));
+const CHART_CLOUDS = Object.values(LOCATIONS).filter((l) => l.sea === "sky");
+const RED_LINE = [ridge(488, 512), ridge(-6, 12), ridge(988, 1006)];
+
 function SeaChart({ state, selected, onSelect, labels = false, territory = null }) {
   // Which way the ship faces: toward where it last sailed (east by default).
   const [trip, setTrip] = useState({ at: state.location, east: true });
@@ -504,9 +523,21 @@ function SeaChart({ state, selected, onSelect, labels = false, territory = null 
   for (const q of state.quests.filter((x) => x.status === "active")) mark(whereOf(state, findCharacter(q.giver, state.era) || { name: q.giver }), "scroll", `Quest: ${q.title} (${q.giver})`);
   return (
     <svg className="op-chart" viewBox="0 0 1000 600" role="group" aria-label="World sea chart">
+      <defs>
+        <pattern id="op-calm" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="10" stroke="#ffffff" strokeOpacity="0.07" strokeWidth="3" /></pattern>
+      </defs>
       <rect width="1000" height="600" fill="#1f6f8b" />
       <rect y="232" width="1000" height="38" fill="#185a72" /><rect y="330" width="1000" height="38" fill="#185a72" />
+      <rect y="232" width="1000" height="38" fill="url(#op-calm)" /><rect y="330" width="1000" height="38" fill="url(#op-calm)" />
       <rect y="270" width="1000" height="60" fill="#3c8fb0" />
+      <g aria-hidden="true" pointerEvents="none" stroke="#f4ead2" strokeOpacity="0.08">
+        {[100, 200, 300, 400, 600, 700, 800, 900].map((x) => <line key={`m${x}`} x1={x} y1="0" x2={x} y2="600" />)}
+        {[100, 200, 400, 500].map((y) => <line key={`p${y}`} x1="0" y1={y} x2="1000" y2={y} />)}
+      </g>
+      <g aria-hidden="true" pointerEvents="none">
+        {CHART_LAND.map((l) => <polygon key={l.id} points={l.pts} fill={l.land} stroke="#e9d3a1" strokeWidth="2.5" strokeLinejoin="round" opacity="0.9" />)}
+        {CHART_CLOUDS.map((l) => <g key={l.id} fill="#ffffff" opacity="0.85"><ellipse cx={l.x - 7} cy={l.y + 2} rx="10" ry="6" /><ellipse cx={l.x + 6} cy={l.y + 1} rx="11" ry="7" /><ellipse cx={l.x} cy={l.y - 4} rx="8" ry="6" /></g>)}
+      </g>
       {voyage && voyage.path.slice(1).map((id, i) => {
         const a = LOCATIONS[voyage.path[i]], b = LOCATIONS[id];
         // The chart wraps east-west: a leg across the edge is drawn as two pieces running off each side.
@@ -515,7 +546,7 @@ function SeaChart({ state, selected, onSelect, labels = false, territory = null 
         const props = i < voyage.at ? { stroke: "#ffd166", strokeWidth: 4 } : { stroke: "#f4ead2", strokeWidth: 3, strokeDasharray: "8 6" };
         return <g key={id} aria-hidden="true" pointerEvents="none"><line x1={a.x} y1={a.y} x2={bx} y2={b.y} {...props} />{ax !== a.x && <line x1={ax} y1={a.y} x2={b.x} y2={b.y} {...props} />}</g>;
       })}
-      <rect x="490" width="20" height="600" fill="#9a4a2a" /><rect x="0" width="12" height="600" fill="#9a4a2a" /><rect x="988" width="12" height="600" fill="#9a4a2a" />
+      {RED_LINE.map((pts) => <polygon key={pts.slice(0, 12)} points={pts} fill="#9a4a2a" stroke="#6e2f18" strokeWidth="2" aria-hidden="true" pointerEvents="none" />)}
       <g transform="translate(940 540)" opacity="0.7" aria-hidden="true" pointerEvents="none">
         <circle r="34" fill="none" stroke="#f4ead2" strokeWidth="2" />
         <path d="M0 -30 L7 0 L0 30 L-7 0 Z" fill="#f4ead2" /><path d="M-30 0 L0 -7 L30 0 L0 7 Z" fill="#c9a24a" />
@@ -1161,7 +1192,12 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
       {sel.id !== state.location && <p className="op-muted"><small>Route: {route(state.location, sel.id, state).map((id) => LOCATIONS[id].name.split(" (")[0]).join(" → ")} · about {travelDays(state.location, sel.id, state)} days</small></p>}
       {sel.id !== state.location && routeWarnings(state, sel.id).map((w) => <p key={w} className="op-bad"><small>⚠ {w}</small></p>)}
       {sel.id !== state.location ? <button className="op-primary op-sail" disabled={busy} onClick={() => { setChartBig(false); stage(sailOrder(state, sel.id), (s) => setCourse(s, sel.id)); }}><Sym name="wheel" /> Set Sail for {sel.name.split(" (")[0]}{route(state.location, sel.id).length > 1 && ` (via ${LOCATIONS[route(state.location, sel.id)[0]].name.split(" (")[0]})`}</button>
-        : <p className="op-good"><Sym name="logpose" /> You are here.</p>}
+        : <p className="op-good"><Sym name="logpose" /> You are here{state.spot ? `: ${state.spot}` : ""}.</p>}
+      {sel.id === state.location && PLACES[sel.id] && (
+        <div className="op-row op-wrap op-places" role="group" aria-label={`Places on ${sel.name}`}>
+          {PLACES[sel.id].map((pl) => <button key={pl} className="op-mini" disabled={busy || pl === state.spot} aria-pressed={pl === state.spot} onClick={() => stage(`I head to ${pl}.`)}>{pl}</button>)}
+        </div>
+      )}
     </div>
   );
 

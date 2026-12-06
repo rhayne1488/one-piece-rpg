@@ -22,6 +22,7 @@ const SPOTS = [
   [0, -25, "middle"], [0, 34, "middle"],
   [12, -22, "start"], [-12, -22, "end"], [12, 31, "start"], [-12, 31, "end"],
   [0, -38, "middle"], [0, 47, "middle"],
+  [16, -12, "start"], [-16, -12, "end"], [16, 20, "start"], [-16, 20, "end"], [24, 4, "start"], [-24, 4, "end"],
 ];
 
 export function placeLabels(locations) {

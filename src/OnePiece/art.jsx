@@ -18,6 +18,8 @@ const BIOME = {
   momoiro: "sweets", maryGeoise: "fortress", fishman: "undersea", newmarineford: "fortress", punkhazard: "hazard",
   dressrosa: "town", zou: "elephant", wholecake: "sweets", wano: "wano", onigashima: "wano", egghead: "egghead",
   elbaf: "elbaf", hachinosu: "pirate", karaibari: "pirate", sphinx: "village", lodestar: "mystic", laughtale: "mystic",
+  rareanimals: "jungle", tequila: "fortress", godvalley: "ruins", swallow: "snow", torino: "jungle", rusukaina: "jungle", banaro: "ruins",
+  karakuri: "snow", boin: "jungle", namakura: "village", weatheria: "sky", prodence: "town",
 };
 
 // [sky top, sky bottom, sea, land]

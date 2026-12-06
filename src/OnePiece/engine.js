@@ -2,7 +2,7 @@
 import { callAI } from "../Game/AI/main.jsx";
 import { extractJsonPayload } from "../Game/AI/gameplay.js";
 import {
-  ANCIENT_WEAPONS, BACKGROUNDS, BONDS, CREW_ROLES, ERAS, FACTIONS, SEAT_TITLES, SHOP, WARLORD_ERAS, LOCATIONS, MINORS, RACES, RANKS, ROAD_PONEGLYPHS, SEAS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE,
+  ANCIENT_WEAPONS, PLACES, BACKGROUNDS, BONDS, CREW_ROLES, ERAS, FACTIONS, SEAT_TITLES, SHOP, WARLORD_ERAS, LOCATIONS, MINORS, RACES, RANKS, ROAD_PONEGLYPHS, SEAS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE,
 } from "./data/world.js";
 import {
   DEED_KINDS, HAKI_KEYS, RULE_STYLES, ruleOf, territories, rivalEnd, gearDef, dyingList, wgLosses, STAT_KEYS, applyResult, controlOf, difficultyOf, hasPoneglyphReader, isWarlord, isEmperor, isTopTier, atWarWithWG, titlesOf, rosterFor, factionFame, overusedCast, fameOf, hakiCap, statMod, xpToNext, findCanonFruit, findCharacter, isWorldGov, loyaltyRule, memoryOf, powerOf,
@@ -109,7 +109,7 @@ ${isWorldGov(state) ? "The player serves the World Government side: they earn me
 SHIP: ${state.ship.name ? `"${state.ship.name}", ` : ""}${ship?.name} (hull ${state.ship.hull}/${state.ship.maxHull})${upgrades.length ? `; upgrades: ${upgrades.join(", ")}` : ""}${state.ship.note ? `; ${state.ship.note}` : ""}
 ${missingRoles.length ? `Crew roles still missing: ${missingRoles.join(", ")} (long voyages are dangerous without them).` : ""}
 
-CURRENT LOCATION: ${loc?.name || state.location} (${SEAS[loc?.sea]?.name || ""}) — ${loc?.desc || ""}
+CURRENT LOCATION: ${loc?.name || state.location} (${SEAS[loc?.sea]?.name || ""}) — ${loc?.desc || ""}${PLACES[state.location] ? ` | PLACES ON THIS ISLAND: ${PLACES[state.location].join(", ")} — the player is ${state.spot ? `at ${state.spot}` : "at the harbour"}; set "spot" when they go to one, and keep scenes true to where they are` : ""}
 SEA ROUTES: from here the player can sail straight to: ${Object.keys(LOCATIONS).filter((id) => linked(state.location, id)).map((id) => LOCATIONS[id].name.split(" (")[0]).join(", ")}. Anywhere else takes several voyages along a route (Blues → Reverse Mountain → Paradise → Sabaody → dive to Fish-Man Island → New World, or across the Calm Belt); if the player heads farther, narrate only the voyage to the next island on the way and set "location" to it — the game enforces this.
 ${state.voyage ? `VOYAGE: the player is bound for ${LOCATIONS[state.voyage.to].name}; next stop on the route: ${LOCATIONS[route(state.location, state.voyage.to, state)[0]].name}.${state.voyage.go ? " They are SETTING SAIL this turn: the game moves them to that next stop, so narrate leaving and the voyage there." : ""} Islands on the way are only stops: don't start an island arc until they reach ${LOCATIONS[state.voyage.to].name}.\n` : ""}SEA LORE: a New World Log Pose has three needles, and the one that swings wildest points to the most dangerous island. Den Den Mushi: Black ones eavesdrop, White ones block eavesdropping, a Golden one calls a Buster Call, Visual ones project images. A close, bonded friend may give the player a Vivre Card (paper that creeps toward its owner and burns as they weaken): add it to items_gained named exactly "Vivre Card: <their canon name>".
 ${onlyAlive(state) ? "The player's wanted poster reads ONLY ALIVE: the Government wants them alive for what they can read. Marines and bounty hunters try to capture them, never to kill.\n" : ""}Ruled by: ${rulerName(state, state.location)}. Nearby rulers: ${Object.keys(LOCATIONS).filter((id) => LOCATIONS[id].sea === loc?.sea && id !== state.location).slice(0, 8).map((id) => `${LOCATIONS[id].name.split(" (")[0]}: ${rulerName(state, id)}`).join("; ")}
@@ -206,6 +206,7 @@ Reply with ONLY one valid JSON object (every key in double quotes), no other tex
   "merit_change": 0,
   "relationship_changes": [{ "name": "string", "change": 0, "note": "short reason", "bond": "bond or omit" }],
   "faction_changes": [{ "faction": "faction id", "change": 0 }],
+  "spot": "a place from PLACES ON THIS ISLAND when the player moves there, else omit",
   "allies_gained": ["name — EVERY time someone agrees to an alliance this turn, list them here or it never counts (crewmates are never allies)"], "allies_lost": ["name"],
   "quests_new": [{ "giver": "name", "title": "short title", "goal": "what to do", "reward": "what they offer" }],
   "quests_update": [{ "title": "exact quest title", "status": "completed | failed" }],
