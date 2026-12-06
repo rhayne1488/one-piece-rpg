@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { STAT_KEYS, applyResult, migrate, newGame, powerOf, randomCharacter as anyCharacter } from "./state.js";
 import { BACKGROUNDS, RACES, STYLES } from "./data/world.js";
 // Backgrounds with a head start (Haki, a bounty, another island) would make random tests flaky:
-// keep the random character on a plain background unless a test picks one.
+// keep the random character on a plain background unless a test picks one. Not on duty either: a Marine's or
+// agent's orders cut training short.
 // Test characters start fruitless: a random fruit's passive (regeneration, a revive, a Logia body) would make
 // unrelated fights flaky. Tests about fruits give one explicitly.
 // INT/CHA change XP, prices and tribute: pinned so totals are exact.
-const randomCharacter = () => { const c0 = anyCharacter(), c = { ...c0, fruit: "", base: { ...c0.base, ...Object.fromEntries(["intellect", "charisma"].map((k) => [k, 9 - (STYLES.find((x) => x.id === c0.style)?.bonus?.[k] || 0) - Math.max(0, RACES.find((r) => r.id === c0.race)?.bonus?.[k] || 0)])) } }; return BACKGROUNDS[c.affiliation] ? { ...c, affiliation: "Bounty Hunter" } : c; };
+const randomCharacter = () => { const c0 = anyCharacter(), c = { ...c0, fruit: "", base: { ...c0.base, ...Object.fromEntries(["intellect", "charisma"].map((k) => [k, 9 - (STYLES.find((x) => x.id === c0.style)?.bonus?.[k] || 0) - Math.max(0, RACES.find((r) => r.id === c0.race)?.bonus?.[k] || 0)])) } }; return BACKGROUNDS[c.affiliation] || ["Marine Recruit", "Cipher Pol trainee"].includes(c.affiliation) ? { ...c, affiliation: "Bounty Hunter" } : c; };
 import { CHARACTERS } from "./data/characters.js";
 import { FACTIONS, LOCATIONS } from "./data/world.js";
 
@@ -2390,7 +2391,8 @@ test("rubber can hit Enel's lightning body without Haki; magma hits fire; darkne
 test("training several Hakis together: all grow, each slower; body training turns days into XP and levels", async () => {
   const { trainHakiDays, daysToTrial, trainBody, bodyDailyXp } = await import("./state.js");
   const s0 = newGame({ ...randomCharacter(), era: "present" });
-  const s = { ...s0, player: { ...s0.player, level: 8, haki: { armament: 1, observation: 1, conqueror: 0 } } };
+  // Not on duty: a Marine's training can be cut short by orders.
+  const s = { ...s0, allegiance: { faction: "independent", rank: "", captain: "", merit: 0 }, player: { ...s0.player, level: 8, haki: { armament: 1, observation: 1, conqueror: 0 } } };
   const solo = trainHakiDays(s, "armament", 5).state.training.armament;
   const both = trainHakiDays(s, ["armament", "observation"], 5).state;
   assert.ok(both.training.armament > 0 && both.training.observation > 0, "both grow");
@@ -3156,6 +3158,24 @@ test("the dead and unborn of an era don't move or show up", () => {
   const t = applyResult(s, { character_moves: [{ name: "Portgas D. Ace", location: s.location }], present_characters: ["Portgas D. Ace"] }, "");
   assert.ok(!t.present.includes("Portgas D. Ace"));
   assert.notEqual(t.whereabouts["Portgas D. Ace"], s.location);
+});
+
+test("orders: one at a time, time to sail there, and worthy of your rank", async () => {
+  const { runOrders, travelDays, findCharacter } = await import("./state.js");
+  const mk = (rank, power) => { const s = migrate(newGame({ ...randomCharacter(), era: "present", affiliation: "Marine" })); s.allegiance = { ...s.allegiance, faction: "marines", rank, merit: 0 }; s.player.power = power; s.crew = []; return s; };
+  const s = mk("Captain", 40);
+  runOrders(s, () => 0.1);
+  const o = s.orders[0];
+  assert.equal(o.until, s.day + travelDays(s.location, o.loc, s) + (o.kind === "capture" ? 14 : 7), "deadline counts the voyage");
+  s.day += 10; s.lastOrder = -999;
+  runOrders(s, () => 0.1);
+  assert.equal(s.orders.length, 1, "no second order while one is open");
+  const big = mk("Admiral", 90); big.lastOrder = -999; runOrders(big, () => 0.1);
+  const t = big.orders[0];
+  assert.equal(t.kind, "capture", "Admirals don't patrol");
+  const c = findCharacter(t.target, big.era);
+  assert.ok(c.power >= 60 && !big.seats.warlord.includes(c.name), `${t.target} is a worthy target`);
+  assert.ok(big.seats.emperor.some((n) => findCharacter(n, big.era)?.faction === c.faction), "an Emperor's crew");
 });
 
 test("Marines get orders and hand prisoners over for merit; anyone else for the bounty on Government soil", async () => {

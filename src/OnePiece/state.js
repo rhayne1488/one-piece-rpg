@@ -3389,14 +3389,20 @@ export function handOver(state, name) {
   return { state: s, reward };
 }
 
-const ORDER_GAP = 5, ORDER_MAX = 2;
-// Pirates worth chasing: alive, free, not yours, and not far beyond you.
+const ORDER_GAP = 5;
+// How senior you are on your ladder, 0 (recruit) to 1 (the top).
+const seniority = (s) => { const l = RANKS[s.allegiance.faction] || []; return l.length > 1 ? Math.max(0, l.indexOf(s.allegiance.rank)) / (l.length - 1) : 0; };
+// Pirates worth chasing: alive, free, not yours, not a Warlord (legal pirates), not far beyond you, and worth
+// your rank: recruits chase small fry, Vice Admirals and Admirals go after the Emperors' crews.
 function wantedPirates(s) {
   const me = powerOf(s.player), mine = new Set([...s.crew.map((m) => m.name), ...subordinates(s), ...allAllies(s)]);
-  return rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.bounty > 0 && c.power <= me + 10 && !mine.has(c.name)
-    && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && whereOf(s, c) !== "impeldown" && !s.orders.some((o) => o.target === c.name)); // jailed pirates are already caught
+  const lo = Math.round(seniority(s) * 70), hi = Math.max(me + 10, lo + 20);
+  const prey = rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.bounty > 0 && c.power >= lo && c.power <= hi && !mine.has(c.name)
+    && !s.seats.warlord.includes(c.name) && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && whereOf(s, c) !== "impeldown"); // jailed pirates are already caught
+  const emperors = new Set(s.seats.emperor.map((n) => findCharacter(n, s.era)?.faction).filter(Boolean));
+  const big = prey.filter((c) => emperors.has(c.faction));
+  return seniority(s) >= 0.75 && big.length ? big : prey;
 }
-// Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
 // On duty, orders keep coming while you train: each new training day checks them first. A new order (or one
 // finished or failed), or an order due today, calls you back and ends the training early. Returns the lines
 // to report (empty: train on). Mutates s.
@@ -3407,6 +3413,7 @@ export function dutyCall(s, rng = Math.random) {
   return runOrders(s, rng);
 }
 const calledBack = (lines) => (lines.length ? ` Then I was called back to duty: ${lines.join(" ")}` : "");
+// Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
 export function runOrders(s, rng = Math.random) {
   s.orders ||= [];
   if (!isWorldGov(s)) { s.orders = []; return []; }
@@ -3425,7 +3432,8 @@ export function runOrders(s, rng = Math.random) {
   s.orderLog = [...(s.orderLog || []), ...s.orders.filter((o) => o.done).map((o) => ({ text: o.text, day: s.day, ok: o.ok }))].slice(-8);
   s.orders = s.orders.filter((o) => !o.done);
   if (lines.length) promoteByMerit(s);
-  if (s.orders.length < ORDER_MAX && s.day - (s.lastOrder ?? -999) >= ORDER_GAP && rng() < 0.5) {
+  // One order at a time; a new one comes only after the last is settled.
+  if (!s.orders.length && s.day - (s.lastOrder ?? -999) >= ORDER_GAP && rng() < 0.5) {
     const prey = wantedPirates(s);
     const near = Object.keys(LOCATIONS).filter((l) => l !== s.location && regionOf(l) === regionOf(s.location));
     const from = s.allegiance.captain || "Marine HQ";
@@ -3433,12 +3441,13 @@ export function runOrders(s, rng = Math.random) {
     if (prey.length && rng() < 0.6) {
       const c = prey[Math.floor(rng() * prey.length)], loc = whereOf(s, c);
       o = { kind: "capture", target: c.name, loc, merit: Math.round(10 + c.power / 2), text: `Capture ${c.name} (last seen at ${LOCATIONS[loc].name.split(" (")[0]}) and hand them over` };
-    } else if (near.length) {
+    } else if (near.length && seniority(s) < 0.5) { // senior officers aren't sent on patrols
       const loc = near[Math.floor(rng() * near.length)];
       o = { kind: "patrol", target: "", loc, merit: 8, text: `Patrol ${LOCATIONS[loc].name.split(" (")[0]}` };
     }
     if (o) {
-      Object.assign(o, { id: `${o.kind}-${s.day}`, from, issued: s.day, until: s.day + (o.kind === "capture" ? 30 : 14) });
+      // The deadline counts the sailing time there, plus time to do the job.
+      Object.assign(o, { id: `${o.kind}-${s.day}`, from, issued: s.day, until: s.day + travelDays(s.location, o.loc, s) + (o.kind === "capture" ? 14 : 7) });
       s.orders.push(o);
       s.lastOrder = s.day;
       lines.push(`NEW ORDERS from ${from}: ${o.text}, within ${o.until - s.day} days. Have a superior deliver them by Den Den Mushi or in person.`);
