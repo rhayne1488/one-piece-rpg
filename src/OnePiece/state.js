@@ -2322,8 +2322,9 @@ export function trainUntil(state, names, focus, target, master = false) {
   const s = structuredClone(state);
   const start = Object.fromEntries(names.map((n) => [n, statOf(s.crew.find((m) => m.name === n) || {}, focus)]));
   const stuck = {};
-  let days = 0, cost = 0;
+  let days = 0, cost = 0, duty = [];
   while (days < 60) {
+    if (days && (duty = dutyCall(s)).length) break;
     const todo = names.filter((n) => !stuck[n] && s.crew.some((m) => m.name === n && statOf(m, focus) < target));
     if (!todo.length) break;
     let trained = 0;
@@ -2347,7 +2348,7 @@ export function trainUntil(state, names, focus, target, master = false) {
     const now = statOf(m, focus);
     return `${n}: ${label} ${start[n]}→${now}${now >= target ? " ✓" : stuck[n] ? ` (stopped: ${stuck[n]})` : ""}`;
   }).filter(Boolean);
-  const summary = `[CREW TRAINING — resolved by the game] Over ${days} day${days === 1 ? "" : "s"} I trained ${names.join(", ")} toward ${label} ${target}${master ? ` with hired sparring masters (${cost.toLocaleString()} berries)` : ""}. ${lines.join("; ")}. Narrate a short training montage true to each of them; the game already advanced the days (day_advance 0).`;
+  const summary = `[CREW TRAINING — resolved by the game] Over ${days} day${days === 1 ? "" : "s"} I trained ${names.join(", ")} toward ${label} ${target}${master ? ` with hired sparring masters (${cost.toLocaleString()} berries)` : ""}. ${lines.join("; ")}.${calledBack(duty)} Narrate a short training montage true to each of them; the game already advanced the days (day_advance 0).`;
   return { state: s, days, cost, lines, reached: names.filter((n) => statOf(s.crew.find((m) => m.name === n) || {}, focus) >= target), summary };
 }
 export function setCrewStyle(state, name, style) {
@@ -2891,9 +2892,10 @@ export function trainHakiDays(state, keys, days) {
     if (p.haki[k] >= hakiCap(p.level)) throw new Error(`Your ${k} Haki is at the limit for your level.`);
   }
   if (state.hakiTrial) throw new Error("Pass your Haki trial first.");
-  const n = clamp(Math.round(num(days)), 1, 60);
+  const want = clamp(Math.round(num(days)), 1, 60);
   const s = structuredClone(state);
-  s.day += n;
+  let n = 0, duty = [];
+  for (; n < want; n++) { if (n && (duty = dutyCall(s)).length) break; s.day += 1; }
   const gains = ks.map((k) => {
     const xp = Math.round(n * hakiDailyXp(state, k, ks.length));
     s.training[k] = Math.min(100, s.training[k] + xp);
@@ -2901,7 +2903,7 @@ export function trainHakiDays(state, keys, days) {
     return `${k} +${xp} XP (${s.training[k]}/100)${mentor && (mentor.haki?.[k] || 0) > p.haki[k] ? ` under ${mentor.name}'s guidance` : ""}`;
   });
   syncTrial(s);
-  return { state: s, summary: `[HAKI TRAINING — resolved by the game] I trained ${ks.length > 1 ? `my ${ks.join(" and ")} Haki together` : `my ${ks[0]} Haki`} for ${n} days: ${gains.join("; ")}${s.hakiTrial ? `; I'm ready for my ${s.hakiTrial.join(" and ")} trial` : ""}. Narrate the training montage briefly; don't advance days (the game already did).` };
+  return { state: s, summary: `[HAKI TRAINING — resolved by the game] I trained ${ks.length > 1 ? `my ${ks.join(" and ")} Haki together` : `my ${ks[0]} Haki`} for ${n} days: ${gains.join("; ")}${s.hakiTrial ? `; I'm ready for my ${s.hakiTrial.join(" and ")} trial` : ""}.${calledBack(duty)} Narrate the training montage briefly; don't advance days (the game already did).` };
 }
 // Days until the first of these Haki reaches 100 when trained together (capped at 60).
 export function daysToTrial(state, keys) {
@@ -2918,15 +2920,16 @@ export function trainBody(state, days) {
   const n = clamp(Math.round(num(days)), 1, 30);
   const s = structuredClone(state);
   const before = s.player.level;
-  let xp = 0, levels = 0, d = 0;
-  // Day by day, so training stops once you outgrow this place.
+  let xp = 0, levels = 0, d = 0, duty = [];
+  // Day by day, so training stops once you outgrow this place (or duty calls).
   for (; d < n && powerOf(s.player) < trainingCeiling(s) && s.player.level < MAX_LEVEL; d++) {
+    if (d && (duty = dutyCall(s)).length) break;
+    s.day += 1;
     const today = Math.round(bodyDailyXp(s));
     xp += today;
     levels += gainXp(s, today);
   }
-  s.day += d;
-  return { state: s, summary: `[BODY TRAINING — resolved by the game] I trained my body for ${d} days: +${xp} XP${levels ? `; I reached level ${s.player.level} (from ${before})` : ""}${d < n ? `; after that nobody around here could push me further (power ${trainingCeiling(s)}), so I stopped` : ""}. Narrate the training briefly; don't advance days (the game already did).` };
+  return { state: s, summary: `[BODY TRAINING — resolved by the game] I trained my body for ${d} days: +${xp} XP${levels ? `; I reached level ${s.player.level} (from ${before})` : ""}${d < n && !duty.length ? `; after that nobody around here could push me further (power ${trainingCeiling(s)}), so I stopped` : ""}.${calledBack(duty)} Narrate the training briefly; don't advance days (the game already did).` };
 }
 
 // A training day with the whole crew: everyone who can trains, morale rises, and you sharpen your
@@ -3394,6 +3397,16 @@ function wantedPirates(s) {
     && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && whereOf(s, c) !== "impeldown" && !s.orders.some((o) => o.target === c.name)); // jailed pirates are already caught
 }
 // Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
+// On duty, orders keep coming while you train: each new training day checks them first. A new order (or one
+// finished or failed), or an order due today, calls you back and ends the training early. Returns the lines
+// to report (empty: train on). Mutates s.
+export function dutyCall(s, rng = Math.random) {
+  if (!isWorldGov(s)) return [];
+  const due = (s.orders || []).filter((o) => o.until <= s.day);
+  if (due.length) return due.map((o) => `ORDERS DUE TODAY: ${o.text}.`);
+  return runOrders(s, rng);
+}
+const calledBack = (lines) => (lines.length ? ` Then I was called back to duty: ${lines.join(" ")}` : "");
 export function runOrders(s, rng = Math.random) {
   s.orders ||= [];
   if (!isWorldGov(s)) { s.orders = []; return []; }

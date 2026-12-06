@@ -3179,6 +3179,21 @@ test("Marines get orders and hand prisoners over for merit; anyone else for the 
   assert.equal(handOver(p, "Buggy").state.player.berries, p.player.berries + 3189000000);
 });
 
+test("on duty, long training stops when an order is due; a pirate trains the full time", async () => {
+  const { trainBody, trainHakiDays } = await import("./state.js");
+  const m = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", fruit: "" }));
+  m.allegiance = { faction: "marines", rank: "Captain", captain: "", merit: 0 };
+  m.orders = [{ id: "o1", kind: "patrol", target: "", loc: "loguetown", merit: 8, text: "Patrol Loguetown", until: m.day + 4 }];
+  m.lastOrder = m.day; // no new orders for a while, so only the deadline calls them back
+  const r = trainBody(m, 30);
+  assert.equal(r.state.day, m.day + 4, "back on the order's last day, not after it ran out");
+  assert.match(r.summary, /called back to duty: ORDERS DUE TODAY: Patrol Loguetown/);
+  assert.equal(r.state.orders.length, 1, "the order is still open");
+  assert.equal(trainHakiDays(m, "observation", 30).state.day, m.day + 4);
+  const pirate = { ...m, allegiance: { faction: "own", rank: "Captain", captain: "", merit: 0 } };
+  assert.equal(trainHakiDays(pirate, "observation", 10).state.day, m.day + 10);
+});
+
 test("lovers get a tendency; killing a Celestial Dragon frees, pays and is a feat; INT and CHA pay off", async () => {
   const { slayDragons, intXp, chaDiscount, TENDENCIES } = await import("./state.js");
   const s = newGame({ ...randomCharacter(), era: "present" });
