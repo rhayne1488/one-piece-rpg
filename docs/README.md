@@ -12,6 +12,7 @@ New to the codebase? Read **[Architecture Overview](architecture.md)** first —
 
 ### Getting Started
 - [Architecture Overview](architecture.md) — Tech stack, the three build variants and the `VITE_OH_WEB` flag, boot sequence, directory map, and the frontend↔`/api`↔storage data flow.
+- [Game kit: reuse the One Piece RPG](GAME-KIT.md) — How to start the next AI RPG from `src/OnePiece/`.
 - [Contributing & Conventions](conventions.md) — Repo/remote layout, release-channel workflow, PR-only process, commit/attribution and comment style, local dev, `node --test`, and frozen identifiers.
 
 ### Game
