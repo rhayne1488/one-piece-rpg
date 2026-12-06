@@ -5,7 +5,7 @@ import { FACTIONS, LOCATIONS, SEAS } from "./data/world.js";
 import { useWikiImage } from "./wikiImages.js";
 import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { SPRITE_H, SPRITE_W, cleanLook, playerRecipe, spriteOf } from "./sprites.js";
-import { HAT_COVERS, KIT_ACC, hairLevel, hairRamp, hatId, hatOffset, hexRgb, isSkin, kitBody, kitHairFor, kitOutfitFor, retint, rgbHsl } from "./portraitKit.js";
+import { HAT_COVERS, KIT_ACC, KIT_FACE, hairLevel, hairRamp, hatId, hatOffset, hexRgb, isSkin, kitBody, kitHairFor, kitOutfitFor, retint, rgbHsl } from "./portraitKit.js";
 const KIT_W = 120, KIT_H = 132;
 
 const BIOME = {
@@ -140,7 +140,7 @@ export async function composeKit(person) {
   const outfit = kitOutfitFor(look, person.gender);
   const hat = hatId(look.hat !== undefined ? look.hat : recipe.hat);
   const coatHex = look.coat !== undefined ? look.coat : recipe.coat;
-  const [clothes, face, hairPx, acc, topPx, coatPx, hatPx] = await Promise.all([outfit === "base" ? kitLayer(`clothes_${body}`) : null, kitLayer(`face_${body}`), kitLayer(`hair_${hair}`),
+  const [clothes, face, hairPx, acc, topPx, coatPx, hatPx] = await Promise.all([outfit === "base" ? kitLayer(`clothes_${body}`) : null, kitLayer(`face_${KIT_FACE[hair] || body}`), kitLayer(`hair_${hair}`),
     KIT_ACC.has(hair) ? kitLayer(`acc_${hair}`) : null, outfit === "base" ? null : kitLayer(`top_${outfit}`), coatHex ? kitLayer(`coat_${body}`) : null, hat ? kitLayer(`hat_${hat}`) : null]);
   if (!face || !hairPx) return null;
   const out = new ImageData(KIT_W, KIT_H), o = out.data;

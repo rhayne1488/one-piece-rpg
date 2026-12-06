@@ -7,6 +7,8 @@ export const KIT = {
   female: [["wavy", "Long & wavy"], ["long", "Long & straight"], ["ponytail", "Ponytail"], ["twin", "Twin tails"]],
 };
 export const KIT_IDS = [...KIT.male, ...KIT.female].map(([id]) => id);
+// Styles drawn with their own face (a hairstyle changes the face): the rest use the body's base face.
+export const KIT_FACE = { messy: "male_grin", spiky: "male_grin", short: "male_grin", afro: "male_grin", wavy: "female_calm", long: "female_calm" };
 // Styles that come with their own accessory (goggles, bandana, sunglasses, horns).
 export const KIT_ACC = new Set(["spiky", "short", "long", "ponytail"]);
 // The chibi sprite's hair for each portrait style, so the two stay alike.
