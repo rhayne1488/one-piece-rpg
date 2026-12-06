@@ -5,7 +5,7 @@ import { FACTIONS, LOCATIONS, SEAS } from "./data/world.js";
 import { useWikiImage } from "./wikiImages.js";
 import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { SPRITE_H, SPRITE_W, cleanLook, playerRecipe, spriteOf } from "./sprites.js";
-import { HAT_COVERS, KIT_ACC, KIT_FACE, hairLevel, hairRamp, hatId, hatOffset, hexRgb, isSkin, kitBody, kitHairFor, kitOutfitFor, retint, rgbHsl } from "./portraitKit.js";
+import { HAT_COVERS, KIT_DRESSED, KIT_FACE, hairLevel, hairRamp, hatId, hatOffset, hexRgb, isSkin, kitBody, kitHairFor, kitOutfitFor, retint, rgbHsl } from "./portraitKit.js";
 const KIT_W = 120, KIT_H = 132;
 
 const BIOME = {
@@ -117,7 +117,7 @@ export function PortraitArt({ c }) {
   );
 }
 
-// ── The player's portrait kit (portraitKit.js): base face + tinted hair + accessory, composed on a canvas. ──
+// ── The player's portrait kit (portraitKit.js): the style's character portrait + tinted hair, composed on a canvas. ──
 const KIT_IMGS = import.meta.glob("./portraitKit/*.png", { eager: true, query: "?url", import: "default" });
 const kitPixels = new Map(); // file name -> Promise<Uint8ClampedArray | null>
 function kitLayer(name) {
@@ -137,11 +137,13 @@ export async function composeKit(person) {
   const body = kitBody(person.gender, look), hair = kitHairFor(look, person.gender);
   const recipe = playerRecipe(person);
   const hairHex = look.hairColor || recipe.hair[1] || "#1a1a1a";
-  const outfit = kitOutfitFor(look, person.gender);
-  const hat = hatId(look.hat !== undefined ? look.hat : recipe.hat);
-  const coatHex = look.coat !== undefined ? look.coat : recipe.coat;
-  const [clothes, face, hairPx, acc, topPx, coatPx, hatPx] = await Promise.all([outfit === "base" ? kitLayer(`clothes_${body}`) : null, kitLayer(`face_${KIT_FACE[hair] || body}`), kitLayer(`hair_${hair}`),
-    KIT_ACC.has(hair) ? kitLayer(`acc_${hair}`) : null, outfit === "base" ? null : kitLayer(`top_${outfit}`), coatHex ? kitLayer(`coat_${body}`) : null, hat ? kitLayer(`hat_${hat}`) : null]);
+  // Whole character portraits keep their own clothes; only the dress-up style takes outfit, coat and hat.
+  const dressed = KIT_DRESSED.has(hair);
+  const outfit = dressed ? kitOutfitFor(look, person.gender) : null;
+  const hat = dressed ? hatId(look.hat !== undefined ? look.hat : recipe.hat) : null;
+  const coatHex = dressed ? (look.coat !== undefined ? look.coat : recipe.coat) : null;
+  const [clothes, face, hairPx, acc, topPx, coatPx, hatPx] = await Promise.all([outfit === "base" ? kitLayer(`clothes_${body}`) : null, kitLayer(`face_${KIT_FACE[hair]}`), kitLayer(`hair_${hair}`),
+    dressed ? kitLayer(`acc_${hair}`) : null, !outfit || outfit === "base" ? null : kitLayer(`top_${outfit}`), coatHex ? kitLayer(`coat_${body}`) : null, hat ? kitLayer(`hat_${hat}`) : null]);
   if (!face || !hairPx) return null;
   const out = new ImageData(KIT_W, KIT_H), o = out.data;
   const put = (i, [r, g, b]) => { o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255; };

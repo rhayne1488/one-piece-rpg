@@ -1,22 +1,22 @@
-// The player's pixel portrait kit (120x132): a base face per body, a grey hair layer per style tinted to the
-// chosen hair colour, and accessories kept in their own colours. Pure logic here (testable); images load in art.jsx.
+// The player's pixel portrait kit (120x132). Each hairstyle is a pixel portrait of the character it came from:
+// their face layer in its own colours plus a grey hair layer tinted to the chosen hair colour. Pure logic here (testable); images load in art.jsx.
 
 // Each body only gets the styles drawn to fit its face.
 export const KIT = {
-  male: [["flat", "Close crop"], ["messy", "Messy"], ["spiky", "Wild spikes"], ["slick", "Slicked back"], ["side", "Over one eye"], ["short", "Short & soft"], ["afro", "Afro"], ["shaggy", "Shaggy"]],
+  male: [["flat", "Close crop"], ["messy", "Messy"], ["slick", "Slicked back"], ["side", "Over one eye"], ["short", "Short & soft"], ["afro", "Afro"]],
   female: [["wavy", "Long & wavy"], ["long", "Long & straight"], ["ponytail", "Ponytail"], ["twin", "Twin tails"]],
 };
 export const KIT_IDS = [...KIT.male, ...KIT.female].map(([id]) => id);
-// Each style's hair was traced from a character, so it gets that character's face (face_<name>.png).
-// Close crop (Zoro) and Long & wavy (Nami) are the base faces; Afro (Brook) keeps the base, since his is a skull.
-export const KIT_FACE = { messy: "luffy", spiky: "kid", slick: "smoker", side: "sanji", short: "coby", shaggy: "ace", long: "robin", ponytail: "yamato", twin: "perona" };
-// Styles that come with their own accessory (goggles, bandana, sunglasses, horns).
-export const KIT_ACC = new Set(["spiky", "short", "long", "ponytail"]);
+// The character each style came from (face_<name>.png; tools/art/portraits/<name>.px.js).
+export const KIT_FACE = { flat: "zoro", messy: "luffy", slick: "smoker", side: "sanji", short: "coby", afro: "brook", wavy: "nami", long: "robin", ponytail: "yamato", twin: "perona" };
+// Only Short & soft (Coby) is still a dress-up head: clothes, outfit, coat, hat and its bandana (acc_short).
+// Every other style is that character's whole portrait, so only hair and skin colour change.
+export const KIT_DRESSED = new Set(["short"]);
 // The chibi sprite's hair for each portrait style, so the two stay alike.
-export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", spiky: "spiky", slick: "slick", side: "side", short: "short", afro: "afro", shaggy: "messy", wavy: "long", long: "long", ponytail: "ponytail", twin: "twin" };
+export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", slick: "slick", side: "side", short: "short", afro: "afro", wavy: "long", long: "long", ponytail: "ponytail", twin: "twin" };
 // Older saves only have the sprite hair: pick the nearest portrait style for the body.
 const FROM_SPRITE = {
-  male: { flat: "flat", messy: "messy", spiky: "spiky", flame: "spiky", slick: "slick", side: "side", short: "short", afro: "afro", curly: "shaggy", long: "shaggy", ponytail: "shaggy", twin: "shaggy", mohawk: "spiky", topknot: "slick", tuft: "flat" },
+  male: { flat: "flat", messy: "messy", spiky: "messy", flame: "messy", slick: "slick", side: "side", short: "short", afro: "afro", curly: "messy", long: "side", ponytail: "side", twin: "side", mohawk: "messy", topknot: "slick", tuft: "flat" },
   female: { long: "long", ponytail: "ponytail", twin: "twin", curly: "wavy", side: "long", messy: "wavy", short: "wavy", afro: "wavy" },
 };
 

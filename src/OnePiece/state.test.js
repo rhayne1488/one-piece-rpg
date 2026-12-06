@@ -2167,8 +2167,10 @@ test("Conqueror's: hidden birthright found by hard training or near death; creat
 test("portrait kit: each body only gets its own hairstyles, old looks map to the nearest, tints keep shading", async () => {
   const { KIT, kitHairFor, hairRamp, hairLevel, retint, KIT_TO_SPRITE } = await import("./portraitKit.js");
   const { cleanLook } = await import("./sprites.js");
-  assert.equal(kitHairFor({ kitHair: "spiky" }, "Male"), "spiky");
-  assert.equal(kitHairFor({ kitHair: "spiky" }, "Female"), "wavy", "a male style on a female body falls back");
+  assert.equal(kitHairFor({ kitHair: "slick" }, "Male"), "slick");
+  assert.equal(kitHairFor({ kitHair: "slick" }, "Female"), "wavy", "a male style on a female body falls back");
+  assert.equal(kitHairFor({ kitHair: "spiky", hair: "spiky" }, "Male"), "messy", "the removed Wild spikes style moves to Messy");
+  assert.equal(kitHairFor({ kitHair: "shaggy", hair: "messy" }, "Male"), "messy", "the removed Shaggy style moves to Messy");
   assert.equal(kitHairFor({ hair: "twin" }, "Female"), "twin");
   assert.equal(kitHairFor({ hair: "tuft" }, "Male"), "flat", "old tuft saves get a style");
   assert.equal(kitHairFor(undefined, "Nonbinary"), KIT.male[0][0]);
@@ -2182,15 +2184,15 @@ test("portrait kit: each body only gets its own hairstyles, old looks map to the
   assert.deepEqual(retint([100, 50, 25], [200, 100, 50], [100, 100, 100]), [50, 50, 50], "shading ratio kept");
 });
 
-test("portrait kit: each hairstyle's own face file exists (the face of the character the hair came from)", async () => {
-  const { KIT, KIT_FACE } = await import("./portraitKit.js");
+test("portrait kit: each hairstyle has its character's portrait and hair layer", async () => {
+  const { KIT, KIT_FACE, KIT_DRESSED } = await import("./portraitKit.js");
   const fs = await import("node:fs");
-  for (const [body, list] of Object.entries(KIT)) {
-    for (const [id] of list) {
-      const file = new URL(`./portraitKit/face_${KIT_FACE[id] || body}.png`, import.meta.url);
-      assert.ok(fs.existsSync(file), `${id} -> ${file.pathname}`);
-    }
+  const has = (f) => fs.existsSync(new URL(`./portraitKit/${f}.png`, import.meta.url));
+  for (const [id] of [...KIT.male, ...KIT.female]) {
+    assert.ok(KIT_FACE[id] && has(`face_${KIT_FACE[id]}`), `${id} face`);
+    assert.ok(has(`hair_${id}`), `${id} hair`);
   }
+  for (const id of KIT_DRESSED) assert.ok(has(`acc_${id}`), `${id} accessory`);
 });
 
 test("portrait kit: outfits per body, every look hat has a portrait version, wrong picks fall back", async () => {
