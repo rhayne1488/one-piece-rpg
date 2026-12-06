@@ -5,7 +5,7 @@ import { FACTIONS, LOCATIONS, SEAS } from "./data/world.js";
 import { useWikiImage } from "./wikiImages.js";
 import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { SPRITE_H, SPRITE_W, cleanLook, playerRecipe, spriteOf } from "./sprites.js";
-import { HAT_COVERS, KIT_DRESSED, KIT_FACE, hairLevel, hairRamp, hatId, hatOffset, hexRgb, isSkin, kitBody, kitHairFor, kitOutfitFor, retint, rgbHsl } from "./portraitKit.js";
+import { KIT_FACE, hairLevel, hairRamp, hexRgb, isSkin, kitHairFor, retint } from "./portraitKit.js";
 const KIT_W = 120, KIT_H = 132;
 
 const BIOME = {
@@ -134,36 +134,19 @@ function kitLayer(name) {
 const kitDone = new Map(); // look key -> data URL
 export async function composeKit(person) {
   const look = cleanLook(person.look) || {};
-  const body = kitBody(person.gender, look), hair = kitHairFor(look, person.gender);
-  const recipe = playerRecipe(person);
-  const hairHex = look.hairColor || recipe.hair[1] || "#1a1a1a";
-  // Whole character portraits keep their own clothes; only the dress-up style takes outfit, coat and hat.
-  const dressed = KIT_DRESSED.has(hair);
-  const outfit = dressed ? kitOutfitFor(look, person.gender) : null;
-  const hat = dressed ? hatId(look.hat !== undefined ? look.hat : recipe.hat) : null;
-  const coatHex = dressed ? (look.coat !== undefined ? look.coat : recipe.coat) : null;
-  const [clothes, face, hairPx, acc, topPx, coatPx, hatPx] = await Promise.all([outfit === "base" ? kitLayer(`clothes_${body}`) : null, kitLayer(`face_${KIT_FACE[hair]}`), kitLayer(`hair_${hair}`),
-    dressed ? kitLayer(`acc_${hair}`) : null, !outfit || outfit === "base" ? null : kitLayer(`top_${outfit}`), coatHex ? kitLayer(`coat_${body}`) : null, hat ? kitLayer(`hat_${hat}`) : null]);
+  const hair = kitHairFor(look, person.gender);
+  const hairHex = look.hairColor || playerRecipe(person).hair[1] || "#1a1a1a";
+  const [face, hairPx] = await Promise.all([kitLayer(`face_${KIT_FACE[hair]}`), kitLayer(`hair_${hair}`)]);
   if (!face || !hairPx) return null;
   const out = new ImageData(KIT_W, KIT_H), o = out.data;
   const put = (i, [r, g, b]) => { o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255; };
   const mostCommon = (px, test) => { const n = new Map(); for (let i = 0; i < px.length; i += 4) if (px[i + 3] && test([px[i], px[i + 1], px[i + 2]])) { const k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; n.set(k, (n.get(k) || 0) + 1); } const k = [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; return [(k >> 16) & 255, (k >> 8) & 255, k & 255]; };
-  // Clothes take the chosen top colour; skin takes the chosen skin; both keep their shading.
-  if (clothes) { const base = mostCommon(clothes, (c) => rgbHsl(c)[2] > 0.3), top = look.top && hexRgb(look.top); for (let i = 0; i < o.length; i += 4) if (clothes[i + 3]) { const c = [clothes[i], clothes[i + 1], clothes[i + 2]]; put(i, top && rgbHsl(c)[2] > 0.25 ? retint(c, base, top) : c); } }
+  // Skin takes the chosen skin colour, keeping its shading.
   const skinBase = mostCommon(face, isSkin), skin = look.skin && hexRgb(look.skin);
   for (let i = 0; i < o.length; i += 4) if (face[i + 3]) { const c = [face[i], face[i + 1], face[i + 2]]; put(i, skin && isSkin(c) ? retint(c, skinBase, skin) : c); }
-  // Outfit and coat are grey layers like the hair, tinted to the Top and Coat colours.
-  const greyLayer = (px, hex) => { const r = hairRamp(hex); for (let i = 0; i < o.length; i += 4) if (px[i + 3]) put(i, r[hairLevel(px[i])]); };
-  if (topPx) greyLayer(topPx, look.top || recipe.top || "#d62828");
-  if (coatPx) greyLayer(coatPx, coatHex);
-  // A real hat hides the hair above its brim, column by column (the hat layer is shifted up on female heads).
-  const dy = hatOffset(body), hatAt = (x, y) => { const yy = y - dy; return hatPx && yy >= 0 && yy < KIT_H && hatPx[(yy * KIT_W + x) * 4 + 3]; };
-  const brim = new Int16Array(KIT_W).fill(-1);
-  if (hatPx && HAT_COVERS.has(hat)) for (let x = 0; x < KIT_W; x++) for (let y = 0; y < KIT_H; y++) if (hatAt(x, y)) brim[x] = y;
+  // The hair is a grey layer tinted to the chosen hair colour.
   const ramp = hairRamp(hairHex);
-  for (let i = 0; i < o.length; i += 4) { const p = i / 4, x = p % KIT_W, y = (p / KIT_W) | 0; if (hairPx[i + 3] && !(brim[x] >= 0 && y < brim[x] - 2)) put(i, ramp[hairLevel(hairPx[i])]); }
-  if (acc) for (let i = 0; i < o.length; i += 4) if (acc[i + 3]) put(i, [acc[i], acc[i + 1], acc[i + 2]]);
-  if (hatPx) for (let y = 0; y < KIT_H; y++) for (let x = 0; x < KIT_W; x++) if (hatAt(x, y)) { const j = ((y - dy) * KIT_W + x) * 4, i = (y * KIT_W + x) * 4; put(i, [hatPx[j], hatPx[j + 1], hatPx[j + 2]]); }
+  for (let i = 0; i < o.length; i += 4) if (hairPx[i + 3]) put(i, ramp[hairLevel(hairPx[i])]);
   const c = document.createElement("canvas"); c.width = KIT_W; c.height = KIT_H; c.getContext("2d").putImageData(out, 0, 0);
   return c.toDataURL();
 }

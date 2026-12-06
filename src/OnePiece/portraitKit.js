@@ -3,39 +3,30 @@
 
 // Each body only gets the styles drawn to fit its face.
 export const KIT = {
-  male: [["flat", "Close crop"], ["messy", "Messy"], ["slick", "Slicked back"], ["side", "Over one eye"], ["short", "Short & soft"], ["afro", "Afro"]],
+  male: [["flat", "Close crop"], ["messy", "Messy"], ["slick", "Slicked back"], ["side", "Over one eye"], ["afro", "Afro"]],
   female: [["wavy", "Long & wavy"], ["long", "Long & straight"], ["ponytail", "Ponytail"], ["twin", "Twin tails"]],
 };
 export const KIT_IDS = [...KIT.male, ...KIT.female].map(([id]) => id);
 // The character each style came from (face_<name>.png; tools/art/portraits/<name>.px.js).
-export const KIT_FACE = { flat: "zoro", messy: "luffy", slick: "smoker", side: "sanji", short: "coby", afro: "brook", wavy: "nami", long: "robin", ponytail: "yamato", twin: "perona" };
-// Only Short & soft (Coby) is still a dress-up head: clothes, outfit, coat, hat and its bandana (acc_short).
-// Every other style is that character's whole portrait, so only hair and skin colour change.
-export const KIT_DRESSED = new Set(["short"]);
+export const KIT_FACE = { flat: "zoro", messy: "luffy", slick: "smoker", side: "sanji", afro: "brook", wavy: "nami", long: "robin", ponytail: "yamato", twin: "perona" };
+// Every style is that character's whole portrait, so only hair and skin colour change.
 // The chibi sprite's hair for each portrait style, so the two stay alike.
-export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", slick: "slick", side: "side", short: "short", afro: "afro", wavy: "long", long: "long", ponytail: "ponytail", twin: "twin" };
+export const KIT_TO_SPRITE = { flat: "flat", messy: "messy", slick: "slick", side: "side", afro: "afro", wavy: "long", long: "long", ponytail: "ponytail", twin: "twin" };
 // Older saves only have the sprite hair: pick the nearest portrait style for the body.
 const FROM_SPRITE = {
-  male: { flat: "flat", messy: "messy", spiky: "messy", flame: "messy", slick: "slick", side: "side", short: "short", afro: "afro", curly: "messy", long: "side", ponytail: "side", twin: "side", mohawk: "messy", topknot: "slick", tuft: "flat" },
+  male: { flat: "flat", messy: "messy", spiky: "messy", flame: "messy", slick: "slick", side: "side", short: "flat", afro: "afro", curly: "messy", long: "side", ponytail: "side", twin: "side", mohawk: "messy", topknot: "slick", tuft: "flat" },
   female: { long: "long", ponytail: "ponytail", twin: "twin", curly: "wavy", side: "long", messy: "wavy", short: "wavy", afro: "wavy" },
 };
 
-// Outfits per body ("base" = the clothes drawn with the base face); tinted by the Top colour.
+// Outfits per body for the pixel sprite (sprites.js), tinted by the Top colour.
 export const KIT_OUTFITS = {
   male: [["base", "Wrap robe"], ["vest", "Open shirt"], ["shirt", "Collared shirt & tie"], ["hoodie", "Hoodie"]],
   female: [["base", "Bikini top"], ["sweater", "Sweater"], ["jacket", "Crop top & jacket"], ["kimono", "Kimono"]],
 };
-// Every hat from the look picker has a portrait version. Real hats hide the hair above their brim; the
-// rest (goggles, horns, ears, crown) sit on top of it. Female heads sit 4px higher.
-export const KIT_HATS = ["straw", "cowboy", "tophat", "bandana", "beret", "marine", "goggles", "horns", "bunny", "crown", "tricorne", "bicorne", "gothic"];
-export const HAT_COVERS = new Set(["straw", "cowboy", "tophat", "bandana", "beret", "marine", "tricorne", "bicorne", "gothic"]);
-export const hatOffset = (body) => (body === "female" ? -4 : 0);
 export function kitOutfitFor(look, gender) {
   const list = KIT_OUTFITS[kitBody(gender, look)];
   return list.some(([k]) => k === look?.kitTop) ? look.kitTop : "base";
 }
-// Hats can come as an id or [id, colour] (sprite recipes); only the id matters for the portrait.
-export const hatId = (hat) => { const id = Array.isArray(hat) ? hat[0] : hat; return KIT_HATS.includes(id) ? id : null; };
 
 // Male and female characters get their face; nonbinary characters choose one (look.body), male by default.
 export const kitBody = (gender, look) => (gender === "Female" ? "female" : gender === "Male" ? "male" : look?.body === "female" ? "female" : "male");
