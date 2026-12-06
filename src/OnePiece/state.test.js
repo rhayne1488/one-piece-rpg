@@ -233,6 +233,19 @@ test("sea chart labels never overlap each other, dots or the edge", async () => 
   assert.deepEqual(overlaps(locs, placeLabels(locs)), []);
 });
 
+test("new islands: locals notice the player's look and offer side quests; lovers get dates or jealousy", async () => {
+  const { rollEvents } = await import("./events.js");
+  const { newCrewmate } = await import("./state.js");
+  const g = newGame(randomCharacter());
+  const s = { ...g, location: "dawn", arrivedDay: g.day, player: { ...g.player, appearance: "a long scar over one eye" },
+    crew: [newCrewmate(g, "Nami")], relations: { Nami: { bond: "romance", tendency: "jealous" }, "Boa Hancock": { bond: "lover", tendency: "devoted" } } };
+  const hints = rollEvents(s, () => 0.01).hints;
+  assert.ok(hints.some((h) => h.startsWith("FIRST IMPRESSIONS") && h.includes("scar")));
+  assert.ok(hints.some((h) => h.startsWith("SIDE QUEST")));
+  assert.ok(hints.some((h) => h.startsWith("ROMANCE") && h.includes("Nami") && h.includes("Boa Hancock")), "jealous of the other lover");
+  assert.ok(!rollEvents({ ...s, arrivedDay: g.day - 1 }, () => 0.01).hints.some((h) => h.startsWith("FIRST IMPRESSIONS")), "only on arrival");
+});
+
 test("island arcs: start, advance, climax hint, win, and leaving abandons", async () => {
   const { rollEvents, applyEventResult } = await import("./events.js");
   const s = { ...newGame(randomCharacter()), rival: null, location: "drum" };
@@ -651,6 +664,23 @@ test("every island has a valid ruler", async () => {
   for (const id of Object.keys(LOCATIONS)) {
     assert.ok(id in CONTROL, `${id} missing`);
     assert.ok(CONTROL[id] === null || FACTIONS[CONTROL[id]], `${id}: bad faction ${CONTROL[id]}`);
+  }
+});
+
+test("1497 has no Blackbeard or Red Hair crews, an Elbaph of children and era rulers", async () => {
+  const { rosterFor, controlOf } = await import("./state.js");
+  const { ERA_CONTROL } = await import("./data/world.js");
+  const r = rosterFor("roger"), live = r.filter((c) => c.loc !== "unborn");
+  assert.deepEqual(live.filter((c) => ["blackbeard", "redhair"].includes(c.faction)).map((c) => c.name), []);
+  assert.deepEqual(live.filter((c) => c.loc === "hachinosu").map((c) => c.name), []);
+  assert.equal(r.find((c) => c.name === "Loki").age, "child");
+  assert.equal(r.find((c) => c.name === "Jaguar D. Saul").loc, "marineford");
+  assert.equal(controlOf({ era: "roger" }, "hachinosu"), "independent");
+  assert.equal(controlOf({ era: "roger", control: { hachinosu: "own" } }, "hachinosu"), "own");
+  assert.equal(controlOf({ era: "present" }, "hachinosu"), "blackbeard");
+  for (const [era, ctl] of Object.entries(ERA_CONTROL)) for (const [id, f] of Object.entries(ctl)) {
+    assert.ok(LOCATIONS[id], `${era}: unknown island ${id}`);
+    assert.ok(f === null || FACTIONS[f], `${era}/${id}: bad faction ${f}`);
   }
 });
 

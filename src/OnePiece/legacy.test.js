@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyResult, heirsOf, inheritWill, listCheckpoints, loadCheckpoint, newGame, newCrewmate, saveCheckpoint, deleteSlot, writeSlot } from "./state.js";
+import { applyResult, autoCheckpoint, heirsOf, inheritWill, listCheckpoints, loadCheckpoint, newGame, newCrewmate, saveCheckpoint, deleteSlot, writeSlot } from "./state.js";
 import { FEATS, earnFeats, lockedBackground, perksFor, readHall, recapOf, recordRun, topDeeds } from "./legacy.js";
 
 const fakeStore = () => {
@@ -71,6 +71,20 @@ test("checkpoints: save, cap at 3, restore, and go with the slot", () => {
   assert.throws(() => saveCheckpoint({ ...s, vows: { ironman: true } }, "x", store));
   deleteSlot(s.slotId, store);
   assert.equal(listCheckpoints(s.slotId, store).length, 0);
+});
+
+test("auto checkpoints: one before a boss, replaced each time, never pushing out the player's own", () => {
+  const store = fakeStore();
+  const s = writeSlot(base(), store);
+  saveCheckpoint(s, "mine", store);
+  autoCheckpoint({ ...s, day: 2 }, "Arlong", store);
+  autoCheckpoint({ ...s, day: 3 }, "Kaido", store);
+  assert.deepEqual(listCheckpoints(s.slotId, store).map((c) => c.name), ["mine", "Before Kaido"]);
+  saveCheckpoint(s, "a", store); saveCheckpoint(s, "b", store); // the player's own push the auto one out
+  autoCheckpoint(s, "Big Mom", store);
+  assert.deepEqual(listCheckpoints(s.slotId, store).map((c) => c.name), ["mine", "a", "b"]);
+  autoCheckpoint({ ...s, vows: { ironman: true } }, "x", store); // no throw, nothing saved
+  deleteSlot(s.slotId, store);
 });
 
 test("feats: earned once, gold under a vow, unlock backgrounds and perks", () => {

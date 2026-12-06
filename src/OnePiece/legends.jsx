@@ -127,7 +127,7 @@ export function Checkpoints({ state, setState, onClose }) {
         <p className="op-muted" aria-live="polite"><small>{msg}</small></p>
         <ul className="op-slots">{[...list].reverse().map((c) => (
           <li key={c.savedAt} className="op-card">
-            <div className="op-row-between"><b>{c.name}</b><span className="op-muted">Day {c.day}</span></div>
+            <div className="op-row-between"><b>{c.name}{c.auto && <small className="op-muted"> (auto)</small>}</b><span className="op-muted">Day {c.day}</span></div>
             <div className="op-row">
               <button onClick={() => {
                 if (!window.confirm(`Go back to “${c.name}”? Everything since then will be gone (unless you save a checkpoint first).`)) return;

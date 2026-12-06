@@ -20,7 +20,7 @@ import { Combat, CrewShip, HakiDrill, Quests, SideChat, SoundSettings, Territory
 import { Checkpoints, Epilogue, HallOfLegends, Medal, Recap } from "./legends.jsx";
 import { earnFeats, endingOf, featName, lockedBackground, perksFor, readHall, recordRun } from "./legacy.js";
 import {
-  STAT_KEYS, activeSlotId, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
+  STAT_KEYS, activeSlotId, autoCheckpoint, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
   answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
@@ -1157,6 +1157,8 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
   const [prep, setPrep] = useState(null);
   const fight = (c) => setPrep({ name: c.name, power: c.power, atSea: !!c.atSea, others: c.others || (CAPTAINS[c.name] || ORGS[c.name] ? crewOf(state, c.name) : []), duels: {} });
   const beginFight = (tacticId) => {
+    const boss = (state.arc && prep.name === state.arc.villain && !state.arc.beaten) || prep.power > powerOf(state.player);
+    if (boss) try { autoCheckpoint(state, prep.name); } catch { /* storage full: fight on without it */ }
     setState(startCombat({ ...state, pendingCombat: undefined }, prep, tacticId));
     setPrep(null);
   };

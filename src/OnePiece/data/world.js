@@ -643,6 +643,12 @@ export const CONTROL = {
   rusukaina: null, banaro: null, karakuri: "independent", boin: null, namakura: "independent", weatheria: "independent",
   prodence: "independent",
 };
+// The same in the other eras: only islands whose ruler differs from 1524.
+export const ERA_CONTROL = {
+  romance: { cocoyasi: "arlong", dressrosa: "donquixote", wano: "beasts", onigashima: "beasts", fishman: "fishman", kuraigana: "independent", karaibari: null, hachinosu: "independent" },
+  timeskip: { dressrosa: "donquixote", wano: "beasts", onigashima: "beasts", fishman: "fishman", kuraigana: "independent", karaibari: null },
+  roger: { fishman: "fishman", kuraigana: null, thriller: null, momoiro: "independent", egghead: null, hachinosu: "independent", karaibari: null, sphinx: "independent" },
+};
 
 // Named places within an island (One Piece Wiki, "List of Locations"), so a scene can be somewhere on it.
 export const PLACES = {

@@ -8,7 +8,7 @@ import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { castIn, speakersIn } from "./story.js";
 import {
   AFFILIATION_START, AFFILIATIONS, BACKGROUNDS, LEGACY_PERKS, BONDS, CANON_DYNAMICS, CANON_FRUITS, CREW_ROLES, DREAMS, DYNAMICS, FACTIONS, LOCATIONS, ORIGINS, RACES,
-  ROAMERS, PLACES, FRUIT_MOTIVES, TIES, ANCIENT_WEAPONS, MISSIONS, CAPTAINS, CREW_MEMBERS, SUBORDINATES, CHARACTER_LOYALTY, CONTROL, FLEET_ORDERS, ORGS, DIFFICULTIES, LOYALTY_RULES, PONEGLYPH_READERS, SEATS, SHOP, WARLORD_ERAS, RANDOM_FRUITS, RANDOM_FRUIT_DESC, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE, WG_MEMBERS, WG_SIDE, seaFoes, LOOT,
+  ROAMERS, PLACES, FRUIT_MOTIVES, TIES, ANCIENT_WEAPONS, MISSIONS, CAPTAINS, CREW_MEMBERS, SUBORDINATES, CHARACTER_LOYALTY, CONTROL, ERA_CONTROL, FLEET_ORDERS, ORGS, DIFFICULTIES, LOYALTY_RULES, PONEGLYPH_READERS, SEATS, SHOP, WARLORD_ERAS, RANDOM_FRUITS, RANDOM_FRUIT_DESC, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE, WG_MEMBERS, WG_SIDE, seaFoes, LOOT,
 } from "./data/world.js";
 
 export const SAVE_VERSION = 3;
@@ -563,12 +563,20 @@ export const listCheckpoints = (slotId, store = ls()) => {
   const list = readJSON(store, checkpointKey(slotId), []);
   return Array.isArray(list) ? list : [];
 };
-// Throws on storage failure (quota), like writeSlot. The oldest checkpoint makes room for a new one.
+// Throws on storage failure (quota), like writeSlot. The automatic one, then the oldest, makes room for a new one.
 export function saveCheckpoint(state, name, store = ls()) {
   if (state.vows?.ironman) throw new Error("Ironman games have no checkpoints.");
-  const list = [...listCheckpoints(state.slotId, store), { name: str(name, 40) || `Day ${state.day}`, day: state.day, savedAt: Date.now(), state }].slice(-MAX_CHECKPOINTS);
+  const list = [...listCheckpoints(state.slotId, store), { name: str(name, 40) || `Day ${state.day}`, day: state.day, savedAt: Date.now(), state }];
+  while (list.length > MAX_CHECKPOINTS) { const auto = list.findIndex((c) => c.auto); list.splice(auto >= 0 ? auto : 0, 1); } // the automatic one goes first
   store.setItem(checkpointKey(state.slotId), JSON.stringify(list));
   return list;
+}
+// Before a boss fight the game keeps one automatic checkpoint, replacing the last one; it never pushes out yours.
+export function autoCheckpoint(state, foe, store = ls()) {
+  if (state.vows?.ironman || !state.slotId) return;
+  const kept = listCheckpoints(state.slotId, store).filter((c) => !c.auto);
+  if (kept.length >= MAX_CHECKPOINTS) return;
+  store.setItem(checkpointKey(state.slotId), JSON.stringify([...kept, { name: str(`Before ${foe}`, 40), auto: true, day: state.day, savedAt: Date.now(), state }]));
 }
 export function loadCheckpoint(slotId, savedAt, store = ls()) {
   const cp = listCheckpoints(slotId, store).find((c) => c.savedAt === savedAt);
@@ -1071,7 +1079,8 @@ export function freeCaptive(state, name) { const s = structuredClone(state); rel
 export const isWorldGov = (state) => WG_SIDE.has(state.allegiance.faction);
 
 // Who rules an island now: story changes override the canon map. null = nobody.
-export const controlOf = (state, loc) => (loc in (state.control || {}) ? state.control[loc] : CONTROL[loc] ?? null);
+export const baseControl = (era, loc) => (loc in (ERA_CONTROL[era] || {}) ? ERA_CONTROL[era][loc] : CONTROL[loc] ?? null);
+export const controlOf = (state, loc) => (loc in (state.control || {}) ? state.control[loc] : baseControl(state.era, loc));
 
 // Characters the story keeps reusing (4+ appearances in the last 40 scene slots).
 export const overusedCast = (state) => {
@@ -2677,7 +2686,7 @@ export function takeGovernment(s) {
     // Older saves freed these islands when the Government fell: they're the King's now too.
     for (const l of Object.keys(LOCATIONS)) {
       const now = controlOf(s, l);
-      if (GOV_RULERS.has(now) || (now === "independent" && GOV_RULERS.has(CONTROL[l]))) s.control[l] = "own";
+      if (GOV_RULERS.has(now) || (now === "independent" && GOV_RULERS.has(baseControl(s.era, l)))) s.control[l] = "own";
     }
   }
   const added = [];
