@@ -691,6 +691,9 @@ test("1497 has no Blackbeard or Red Hair crews, an Elbaph of children and era ru
   assert.deepEqual(live.filter((c) => c.loc === "hachinosu").map((c) => c.name), []);
   assert.equal(r.find((c) => c.name === "Loki").age, "child");
   assert.equal(r.find((c) => c.name === "Jaguar D. Saul").loc, "marineford");
+  for (const n of ["Sakazuki", "Borsalino", "Kuzan"]) assert.ok(!/Admiral/.test(r.find((c) => c.name === n).epithet) && r.find((c) => c.name === n).power < 60, `${n} is a young officer`);
+  assert.equal(r.find((c) => c.name === "Smoker").epithet, "", "children carry no adult titles");
+  assert.ok(!r.some((c) => c.name === "Tashigi"), "not born yet");
   assert.equal(controlOf({ era: "roger" }, "hachinosu"), "independent");
   assert.equal(controlOf({ era: "roger", control: { hachinosu: "own" } }, "hachinosu"), "own");
   assert.equal(controlOf({ era: "present" }, "hachinosu"), "blackbeard");

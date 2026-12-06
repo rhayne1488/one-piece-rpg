@@ -1,7 +1,7 @@
 // How the 1524 roster differs in the other eras. Only changed fields are listed; anyone not listed
 // keeps their 1524 entry. loc "unborn" hides a character; age "child" marks a kid (weak, never a
 // romance target). Bounties/powers are rough canon-era estimates.
-const child = (loc, extra = {}) => ({ loc, age: "child", power: 3, bounty: 0, ...extra });
+const child = (loc, extra = {}) => ({ loc, age: "child", power: 3, bounty: 0, epithet: "", ...extra }); // no adult titles yet
 const UNBORN = { loc: "unborn" };
 
 export const ERA_CHANGES = {
@@ -162,9 +162,10 @@ export const ERA_CHANGES = {
     "Sengoku": { loc: "marineford", epithet: "the Buddha / Admiral" },
     "Kong": { faction: "marines", loc: "marineford", epithet: "Fleet Admiral" },
     "Tsuru": { loc: "marineford", epithet: "Vice Admiral" },
-    "Kuzan": { faction: "marines", loc: "marineford", epithet: "Marine officer", power: 60 },
-    "Sakazuki": { loc: "marineford", epithet: "Marine officer", power: 62 },
-    "Borsalino": { loc: "marineford", epithet: "Marine officer", power: 62 },
+    // The future Admirals are young officers in 1497, far from their peak.
+    "Kuzan": { faction: "marines", loc: "marineford", epithet: "Young Marine officer", power: 45, bounty: 0, personality: "Lazy, laid-back young officer who sleeps with an eye mask; already uneasy with harsh justice" },
+    "Sakazuki": { loc: "marineford", epithet: "Marine officer", power: 55 },
+    "Borsalino": { loc: "marineford", epithet: "Marine officer", power: 55 },
     "Fisher Tiger": { faction: "fishman", loc: "fishman", epithet: "Adventurer" },
     "Otohime": { loc: "fishman", epithet: "Queen" },
     "Bell-mère": { faction: "marines", loc: "unknown", epithet: "Marine" },
@@ -181,7 +182,7 @@ export const ERA_CHANGES = {
     "Boa Hancock": child("maryGeoise", { faction: "independent", epithet: "Slave" }),
     "Boa Sandersonia": child("maryGeoise", { faction: "independent" }), "Boa Marigold": child("maryGeoise", { faction: "independent" }),
     "Bartholomew Kuma": { faction: "independent", loc: "sorbet", epithet: "Priest of Sorbet", power: 45 },
-    "Smoker": child("unknown"), "Tashigi": child("unknown"),
+    "Smoker": child("unknown"), "Tashigi": UNBORN,
     "Charlotte Smoothie": child("wholecake"), "Kozuki Momonosuke": child("wano"), "Kozuki Hiyori": child("wano"),
     "Yamato": child("onigashima", { faction: "beasts" }), "Edward Weevil": child("unknown"),
     "Zeff": { faction: "independent", loc: "unknown", epithet: "Red-Leg (pirate captain)", power: 60 },
@@ -231,12 +232,17 @@ export const ERA_CHANGES = {
     "Bellamy": UNBORN, "Caribou": UNBORN, "Uta": UNBORN, "Duval": child("unknown"),
     "Caesar Clown": child("unknown", { faction: "independent", epithet: "" }), "Wapol": child("drum", { faction: "drum", epithet: "Prince of Drum" }),
     "Marguerite": UNBORN,
-    "Issho": { faction: "independent", loc: "unknown", epithet: "Swordsman" }, "Aramaki": child("unknown", { faction: "independent", epithet: "" }),
-    "Momonga": { loc: "marineford" }, "Bluegrass": { loc: "marineford" }, "Hina": child("unknown", { faction: "independent", epithet: "" }), "Doll": UNBORN,
+    "Issho": { faction: "independent", loc: "unknown", epithet: "Swordsman", power: 50 }, "Aramaki": child("unknown", { faction: "independent", epithet: "" }),
+    "Momonga": { loc: "marineford", epithet: "Marine recruit", power: 25 }, "Bluegrass": { loc: "marineford" }, "Hina": child("unknown", { faction: "independent", epithet: "" }), "Doll": UNBORN,
     "S-Bear": UNBORN, "S-Hawk": UNBORN, "S-Shark": UNBORN, "S-Snake": UNBORN,
     "Prince Grus": UNBORN, "Kujaku": UNBORN, "Hibari": UNBORN,
     "Hack": { faction: "independent", loc: "fishman" }, "Belo Betty": child("unknown", { faction: "independent", epithet: "" }),
-    "Lindbergh": { faction: "independent", loc: "unknown" }, "Morley": { faction: "independent", loc: "unknown" }, "Karasu": { faction: "independent", loc: "unknown" },
+    // Too young in 1497 for what they're known for, or not born yet.
+    "Charlotte Katakuri": { epithet: "", power: 60 }, "Magellan": { epithet: "Young jailer", power: 40 },
+    "Pell": child("alabasta"), "Chaka": child("alabasta"), "Dalton": child("drum"), "Wanda": child("zou"), "Foxy": child("unknown"),
+    "Montblanc Cricket": child("unknown"), "Fukaboshi": UNBORN, "Camie": UNBORN,
+    "Morgan": { epithet: "Marine recruit", faction: "marines", power: 10 }, "Kyros": { epithet: "Young gladiator", power: 45 },
+    "Lindbergh": { faction: "independent", loc: "unknown", epithet: "" }, "Morley": { faction: "independent", loc: "unknown", epithet: "" }, "Karasu": { faction: "independent", loc: "unknown", epithet: "" },
     "Wyper": child("skypiea"), "Enel": child("unknown", { faction: "independent", epithet: "" }), "Aladine": { faction: "fishman", loc: "fishman" },
     "Gecko Moria": { faction: "independent", loc: "unknown", bounty: 0, power: 50, epithet: "Rookie pirate" }, "Dr. Hogback": { faction: "independent", loc: "unknown", epithet: "Doctor" },
     "Dr. Vegapunk (Stella)": { faction: "independent", loc: "unknown", epithet: "MADS scientist" },

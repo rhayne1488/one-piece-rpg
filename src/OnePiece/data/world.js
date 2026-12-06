@@ -168,7 +168,7 @@ export const ERAS = [
   { id: "present", label: "New World Era — Year 1524 (after Egghead)", note: "Default. Character whereabouts in the roster are for this era." },
   { id: "romance", label: "Romance Dawn — Year 1522 (Luffy just set sail)", note: "Whitebeard, Ace and the Warlords are alive; Kaido and Big Mom rule the New World." },
   { id: "timeskip", label: "Timeskip — Year 1523 (after Marineford)", note: "The world in shock after the war; Straw Hats in training." },
-  { id: "roger", label: "Age of Roger — Year 1497", note: "Roger, Whitebeard, Shiki and Big Mom vie for the seas. The Straw Hats are children." },
+  { id: "roger", label: "Age of Roger — Year 1497", note: "Roger, Whitebeard, Shiki and Big Mom vie for the seas; Kaido is a rising pirate. Marine top brass: Fleet Admiral Kong, Admiral Sengoku, Vice Admirals Garp, Tsuru and Zephyr. Sakazuki, Borsalino and Kuzan are only young officers, NOT Admirals, and Fujitora and Ryokugyu hold no rank. There are no Warlords, no Revolutionary Army and no Blackbeard or Red Hair Pirates yet. Luffy's generation (the Straw Hats, Ace, Sabo, Law, Kid, the Worst Generation) is not born; Robin, Franky and Smoker are small children. Anyone not in the lists below is likely unborn or a nobody: never show them in their later roles." },
 ];
 
 // Character creation options.
