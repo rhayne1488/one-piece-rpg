@@ -2282,11 +2282,16 @@ test("portrait kit: each hairstyle has its character's portrait and hair layer",
     assert.ok(KIT_FACE[id] && has(`face_${KIT_FACE[id]}`), `${id} face`);
     assert.ok(has(`hair_${id}`), `${id} hair`);
   }
+  const { KIT_HATS } = await import("./portraitKit.js");
+  for (const h of KIT_HATS) assert.ok(has(`hat_${h}`), `${h} hat`);
 });
 
-test("portrait kit: outfits per body, wrong picks fall back", async () => {
-  const { KIT_OUTFITS, kitOutfitFor } = await import("./portraitKit.js");
-  const { cleanLook } = await import("./sprites.js");
+test("portrait kit: outfits per body, every look hat has a portrait version, wrong picks fall back", async () => {
+  const { KIT_OUTFITS, KIT_HATS, HAT_COVERS, kitOutfitFor, hatId } = await import("./portraitKit.js");
+  const { LOOK, cleanLook } = await import("./sprites.js");
+  for (const [, id] of LOOK.hat) if (id) assert.ok(KIT_HATS.includes(id), `hat ${id} has a portrait version`);
+  assert.equal(hatId(["bandana", "#c99a5b"]), "bandana"); assert.equal(hatId(""), null); assert.equal(hatId("nonsense"), null);
+  for (const h of HAT_COVERS) assert.ok(KIT_HATS.includes(h));
   assert.equal(kitOutfitFor({ kitTop: "hoodie" }, "Male"), "hoodie");
   assert.equal(kitOutfitFor({ kitTop: "hoodie" }, "Female"), "base", "a male outfit on a female body falls back to her base top");
   assert.equal(kitOutfitFor(undefined, "Female"), "base");

@@ -5,7 +5,7 @@ import { FACTIONS, LOCATIONS, SEAS } from "./data/world.js";
 import { useWikiImage } from "./wikiImages.js";
 import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { SPRITE_H, SPRITE_W, cleanLook, playerRecipe, spriteOf } from "./sprites.js";
-import { KIT_FACE, hairLevel, hairRamp, hexRgb, isSkin, kitHairFor, retint } from "./portraitKit.js";
+import { HAT_COVERS, KIT_FACE, hairLevel, hairRamp, hatId, hexRgb, isSkin, kitHairFor, retint } from "./portraitKit.js";
 const KIT_W = 120, KIT_H = 132;
 
 const BIOME = {
@@ -135,8 +135,10 @@ const kitDone = new Map(); // look key -> data URL
 export async function composeKit(person) {
   const look = cleanLook(person.look) || {};
   const hair = kitHairFor(look, person.gender);
-  const hairHex = look.hairColor || playerRecipe(person).hair[1] || "#1a1a1a";
-  const [face, hairPx] = await Promise.all([kitLayer(`face_${KIT_FACE[hair]}`), kitLayer(`hair_${hair}`)]);
+  const recipe = playerRecipe(person);
+  const hairHex = look.hairColor || recipe.hair[1] || "#1a1a1a";
+  const hat = hatId(look.hat !== undefined ? look.hat : recipe.hat);
+  const [face, hairPx, hatPx] = await Promise.all([kitLayer(`face_${KIT_FACE[hair]}`), kitLayer(`hair_${hair}`), hat ? kitLayer(`hat_${hat}`) : null]);
   if (!face || !hairPx) return null;
   const out = new ImageData(KIT_W, KIT_H), o = out.data;
   const put = (i, [r, g, b]) => { o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255; };
@@ -145,8 +147,12 @@ export async function composeKit(person) {
   const skinBase = mostCommon(face, isSkin), skin = look.skin && hexRgb(look.skin);
   for (let i = 0; i < o.length; i += 4) if (face[i + 3]) { const c = [face[i], face[i + 1], face[i + 2]]; put(i, skin && isSkin(c) ? retint(c, skinBase, skin) : c); }
   // The hair is a grey layer tinted to the chosen hair colour.
+  // A real hat hides the hair above its brim, column by column; then the hat goes on top.
+  const brim = new Int16Array(KIT_W).fill(-1);
+  if (hatPx && HAT_COVERS.has(hat)) for (let x = 0; x < KIT_W; x++) for (let y = 0; y < KIT_H; y++) if (hatPx[(y * KIT_W + x) * 4 + 3]) brim[x] = y;
   const ramp = hairRamp(hairHex);
-  for (let i = 0; i < o.length; i += 4) if (hairPx[i + 3]) put(i, ramp[hairLevel(hairPx[i])]);
+  for (let i = 0; i < o.length; i += 4) { const p = i / 4, x = p % KIT_W, y = (p / KIT_W) | 0; if (hairPx[i + 3] && !(brim[x] >= 0 && y < brim[x] - 2)) put(i, ramp[hairLevel(hairPx[i])]); }
+  if (hatPx) for (let i = 0; i < o.length; i += 4) if (hatPx[i + 3]) put(i, [hatPx[i], hatPx[i + 1], hatPx[i + 2]]);
   const c = document.createElement("canvas"); c.width = KIT_W; c.height = KIT_H; c.getContext("2d").putImageData(out, 0, 0);
   return c.toDataURL();
 }

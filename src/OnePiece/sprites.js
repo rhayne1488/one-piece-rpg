@@ -83,6 +83,8 @@ const HAIR = {
   twotone(g, c, c2) { HAIR.long(g, c); const to = new Map([0, 0.38, -0.22, -0.15].map((f) => [f ? tint(c, f) : c, f ? tint(c2, f) : c2])); for (let y = 0; y < BASE_H; y++) for (let x = 10; x < BASE_W; x++) if (to.has(g[y][x])) g[y][x] = to.get(g[y][x]); },
 };
 
+// Worn on top of the hair rather than over it.
+const LOOSE_HATS = new Set(["horns", "bunny", "crown", "goggles", "helmet"]);
 const HAT = {
   straw(g) { fill(g, 7, 1, 12, 2, "#f2d16b"); fill(g, 7, 3, 12, 3, "#d62828"); fill(g, 3, 4, 16, 4, "#f2d16b"); },
   cowboy(g) { fill(g, 7, 1, 12, 3, "#f08a24"); fill(g, 3, 4, 16, 4, "#f08a24"); put(g, 8, 2, "#d62828"); put(g, 11, 2, "#2a9d8f"); },
@@ -318,7 +320,16 @@ export function drawSprite(r) {
   for (const d of r.details || []) { const [name, ...a] = [].concat(d); DETAIL[name](g, ...a); }
   const [style, c, c2] = r.hair || ["short", K];
   HAIR[style](g, c, c2);
-  for (const h of [].concat(r.hat ? [r.hat] : [])) { const [name, ...a] = [].concat(h); HAT[name](g, ...a); }
+  for (const h of [].concat(r.hat ? [r.hat] : [])) {
+    const [name, ...a] = [].concat(h);
+    // A real hat sits on the head: any hair poking up above its brim is pressed down under it (cleared).
+    if (!LOOSE_HATS.has(name)) {
+      const m = blank(); HAT[name](m, ...a);
+      const brim = Math.max(...m.slice(0, 6).map((row, y) => (row.some(Boolean) ? y : -1)));
+      for (let y = 0; y < brim; y++) g[y].fill(null);
+    }
+    HAT[name](g, ...a);
+  }
   if (r.coat) coat(g, r.coat, r.coatInner);
   if (r.cravat) EXTRA.cravat(g);
   for (const e of r.extras || []) { const [name, ...a] = [].concat(e); EXTRA[name](g, ...a); }

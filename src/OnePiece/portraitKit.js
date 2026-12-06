@@ -23,6 +23,12 @@ export const KIT_OUTFITS = {
   male: [["base", "Wrap robe"], ["vest", "Open shirt"], ["shirt", "Collared shirt & tie"], ["hoodie", "Hoodie"]],
   female: [["base", "Bikini top"], ["sweater", "Sweater"], ["jacket", "Crop top & jacket"], ["kimono", "Kimono"]],
 };
+// Every hat from the look picker has a portrait version, drawn to sit on the portraits' heads. Real hats hide
+// the hair above their brim; the rest (goggles, horns, ears, crown) sit on top of it.
+export const KIT_HATS = ["straw", "cowboy", "tophat", "bandana", "beret", "marine", "goggles", "horns", "bunny", "crown", "tricorne", "bicorne", "gothic"];
+export const HAT_COVERS = new Set(["straw", "cowboy", "tophat", "bandana", "beret", "marine", "tricorne", "bicorne", "gothic"]);
+// Hats can come as an id or [id, colour] (sprite recipes); only the id matters for the portrait.
+export const hatId = (hat) => { const id = Array.isArray(hat) ? hat[0] : hat; return KIT_HATS.includes(id) ? id : null; };
 export function kitOutfitFor(look, gender) {
   const list = KIT_OUTFITS[kitBody(gender, look)];
   return list.some(([k]) => k === look?.kitTop) ? look.kitTop : "base";
