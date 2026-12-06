@@ -3402,7 +3402,6 @@ function handOverIn(s, name) {
   s.news.push({ day: s.day, text: `${name.toUpperCase()} DELIVERED TO IMPEL DOWN BY ${s.player.name.toUpperCase()}!` });
   promoteByMerit(s);
   return reward;
-  return { state: s, reward };
 }
 
 const ORDER_GAP = 5;
