@@ -3160,6 +3160,23 @@ test("the dead and unborn of an era don't move or show up", () => {
   assert.notEqual(t.whereabouts["Portgas D. Ace"], s.location);
 });
 
+test("prisoners handed to the Marines go to Impel Down and stay there; freed ones walk", async () => {
+  const { captives, whereOf, findCharacter } = await import("./state.js");
+  const s = migrate(newGame({ ...randomCharacter(), era: "present" }));
+  s.allegiance = { faction: "marines", rank: "Captain", captain: "", merit: 0 };
+  for (const n of ["Queen", "King", "Jack", "Charlotte Cracker"]) s.fates[n] = { status: "captured", day: s.day };
+  let t = applyResult(s, { narration: "x" }, "I hand Queen over to the Marines.");
+  assert.equal(t.fates.Queen.status, "arrested");
+  assert.equal(whereOf(t, findCharacter("Queen", t.era)), "impeldown");
+  assert.ok(t.allegiance.merit > 0, "merit for the hand-over");
+  t = applyResult(t, { narration: "x", captives_arrested: ["King"], character_moves: [{ name: "Queen", location: "wano" }] }, "a");
+  assert.equal(t.fates.King.status, "arrested", "the story can send them too");
+  assert.equal(whereOf(t, findCharacter("Queen", t.era)), "impeldown", "the jailed don't wander off");
+  t = applyResult(t, { narration: "x" }, "I set Jack free.");
+  assert.equal(t.fates.Jack.status, "released");
+  assert.deepEqual(captives(t), ["Charlotte Cracker"]);
+});
+
 test("orders: one at a time, time to sail there, and worthy of your rank", async () => {
   const { runOrders, travelDays, findCharacter } = await import("./state.js");
   const mk = (rank, power) => { const s = migrate(newGame({ ...randomCharacter(), era: "present", affiliation: "Marine" })); s.allegiance = { ...s.allegiance, faction: "marines", rank, merit: 0 }; s.player.power = power; s.crew = []; return s; };

@@ -780,10 +780,15 @@ export function applyResult(state, result, actionText) {
   // A captive who just refused to be won over stays in the hold whatever the GM writes.
   const said = String(actionText || "");
   const held = /\[WIN OVER/.test(said) && !/SUCCESS\]/.test(said) ? captives(s).filter((n) => said.includes(n)) : [];
+  // Prisoners who go to the Marines are locked up in Impel Down, not set free: with the reward when it's a proper
+  // hand-over, or simply gone when the Marines seize them from a pirate.
+  const toMarines = (n) => { if (!handOverIn(s, n)) jail(s, n); };
+  for (const raw of strList(result.captives_arrested)) { const n = canonName(raw, s.era); if (captives(s).includes(n) && !held.includes(n)) toMarines(n); }
   for (const raw of strList(result.captives_released)) { const n = canonName(raw, s.era); if (captives(s).includes(n) && !held.includes(n)) release(s, n); }
-  if (!held.length && /\b(ransom|releas|free|let .{0,30}\bgo\b|hand(ed|ing)? .{0,30}\bover|trade|exchang)/i.test(said)) {
+  const handing = /\b(hand(ed|ing)? .{0,30}\bover|turn(ed|ing)? .{0,30}\bin\b|to the (marines|government|navy)|impel down)/i.test(said);
+  if (!held.length && (handing || /\b(ransom|releas|free|let .{0,30}\bgo\b|trade|exchang)/i.test(said))) {
     const named = new Set(castIn(said, rosterFor(s.era)));
-    for (const n of captives(s)) if (named.has(n) || said.includes(n)) release(s, n);
+    for (const n of captives(s)) if (named.has(n) || said.includes(n)) { if (handing) toMarines(n); else release(s, n); }
   }
   // Moves between known islands take real travel time. Captives only leave through a release above.
   for (const mv of Array.isArray(result.character_moves) ? result.character_moves : []) {
@@ -792,7 +797,7 @@ export function applyResult(state, result, actionText) {
     const c = findCharacter(name, s.era);
     const from = c ? whereOf(s, c) : null;
     if (!name || !(LOCATIONS[loc] || loc === "unknown" || loc === "deceased") || from === "unborn" || from === "deceased") continue;
-    if (captives(s).includes(name)) continue;
+    if (captives(s).includes(name) || s.fates[name]?.status === "arrested") continue; // the jailed stay jailed
     if (LOCATIONS[loc] && LOCATIONS[from] && from !== loc) sendOnTheWay(s, name, from, loc);
     else s.whereabouts[name] = loc;
   }
@@ -3375,17 +3380,28 @@ export function applyTies(s) {
 // one in for the bounty, only on a Government-held island and only while there is a Government.
 export const handOverMerit = (s, name) => { const c = findCharacter(name, s.era); return Math.round((c?.power ?? 20) / 4 + Math.min(40, (c?.bounty || 0) / 25e6)); };
 export const canHandOver = (s) => isWorldGov(s) || (!s.wgFallen && WG_MEMBERS.has(controlOf(s, s.location)));
-export function handOver(state, name) {
-  const s = structuredClone(state), c = findCharacter(name, s.era);
-  if (!canHandOver(s) || !captives(s).includes(name)) return { state, reward: null };
+// Locked up in Impel Down: off the board unless the story breaks them out. Mutates s.
+function jail(s, name) {
   s.fates[name] = { ...s.fates[name], status: "arrested", day: s.day };
   s.whereabouts[name] = "impeldown";
   delete s.persuade?.[name];
+}
+export function handOver(state, name) {
+  if (!canHandOver(state) || !captives(state).includes(name)) return { state, reward: null };
+  const s = structuredClone(state);
+  return { state: s, reward: handOverIn(s, name) };
+}
+// Mutates s; returns the reward, or null if they can't be handed over here.
+function handOverIn(s, name) {
+  const c = findCharacter(name, s.era);
+  if (!canHandOver(s) || !captives(s).includes(name)) return null;
+  jail(s, name);
   const reward = isWorldGov(s) ? { merit: handOverMerit(s, name) } : { berries: c?.bounty || 0 };
   if (reward.merit) s.allegiance.merit += reward.merit; else s.player.berries += reward.berries;
   s.deeds.push({ day: s.day, text: `Handed ${name} over to the Marines`, kind: "other", targets: [name], notoriety: (c?.power ?? 0) >= 60 ? 2 : 1, location: s.location });
   s.news.push({ day: s.day, text: `${name.toUpperCase()} DELIVERED TO IMPEL DOWN BY ${s.player.name.toUpperCase()}!` });
   promoteByMerit(s);
+  return reward;
   return { state: s, reward };
 }
 
