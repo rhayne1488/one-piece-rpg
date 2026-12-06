@@ -2182,6 +2182,17 @@ test("portrait kit: each body only gets its own hairstyles, old looks map to the
   assert.deepEqual(retint([100, 50, 25], [200, 100, 50], [100, 100, 100]), [50, 50, 50], "shading ratio kept");
 });
 
+test("portrait kit: each hairstyle's own face file exists (the face of the character the hair came from)", async () => {
+  const { KIT, KIT_FACE } = await import("./portraitKit.js");
+  const fs = await import("node:fs");
+  for (const [body, list] of Object.entries(KIT)) {
+    for (const [id] of list) {
+      const file = new URL(`./portraitKit/face_${KIT_FACE[id] || body}.png`, import.meta.url);
+      assert.ok(fs.existsSync(file), `${id} -> ${file.pathname}`);
+    }
+  }
+});
+
 test("portrait kit: outfits per body, every look hat has a portrait version, wrong picks fall back", async () => {
   const { KIT_OUTFITS, KIT_HATS, HAT_COVERS, kitOutfitFor, hatId, hatOffset } = await import("./portraitKit.js");
   const { LOOK, cleanLook } = await import("./sprites.js");
