@@ -1657,6 +1657,24 @@ test("a Marine's deeds build a hidden bounty that goes public when they leave", 
   assert.ok(out.bountyJump && out.bountyJump.to === hidden, "a new wanted poster");
 });
 
+test("field promotions: beating a Warlord makes a Marine a Vice Admiral; lesser named foes a matching rank", async () => {
+  const { awardVictory } = await import("./state.js");
+  const base = () => { const s = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", fruit: "" })); s.crew = []; s.fleet = []; return s; };
+  const s = base(); s.allegiance = { faction: "marines", rank: "Seaman Recruit", captain: "", merit: 0 };
+  s.seats.warlord = ["Buggy"];
+  assert.equal(awardVictory(s, "Buggy", 30, 40).promoted, "Vice Admiral", "a Warlord, however weak");
+  const m = base(); m.allegiance = { faction: "marines", rank: "Seaman Recruit", captain: "", merit: 0 };
+  awardVictory(m, "Arlong", 30, 40);
+  assert.equal(m.allegiance.rank, "Chief Petty Officer");
+  assert.equal(awardVictory(m, "Pirate Thug", 60, 70).promoted, "", "nameless foes give merit only");
+  const cp = base(); cp.allegiance = { faction: "cp", rank: "Trainee", captain: "", merit: 0 };
+  awardVictory(cp, "Rob Lucci", 75, 80);
+  assert.equal(cp.allegiance.rank, "CP-AIGIS0 Agent", "CP has no seats: the top of its ladder");
+  const hi = base(); hi.allegiance = { faction: "marines", rank: "Vice Admiral", captain: "", merit: 1650 };
+  awardVictory(hi, "Arlong", 30, 90);
+  assert.equal(hi.allegiance.rank, "Vice Admiral", "never a demotion, and Admiral is still won by beating one");
+});
+
 test("defying the World Government raises your bounty even without a fight", async () => {
   const { crimeBounty } = await import("./state.js");
   const s = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", fruit: "" }));

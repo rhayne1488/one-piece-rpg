@@ -711,6 +711,7 @@ function rewardWin(s, c, pPow, log) {
   c.award = { bounty: (c.award?.bounty || 0) + (award.bounty || 0), merit: (c.award?.merit || 0) + (award.merit || 0) };
   if (award.bounty > 0) log.push(s.bountyPending ? `The Government takes note: +฿${award.bounty.toLocaleString()} on your next wanted poster (฿${s.bountyPending.to.toLocaleString()}).` : `Your bounty rises by ฿${award.bounty.toLocaleString()} (now ฿${pl.bounty.toLocaleString()}).`);
   if (award.merit) log.push(`+${award.merit} merit.`);
+  if (award.promoted) log.push(`Field promotion: you're made ${award.promoted}!`);
   const held = s.seats.emperor.includes(c.opponent) && !isWorldGov(s) ? emperorGuard(s, c.opponent) : [];
   const seats = claimSeats(s, c.opponent);
   c.seats = [...(c.seats || []), ...seats];

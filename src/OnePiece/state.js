@@ -738,7 +738,7 @@ export function applyResult(state, result, actionText) {
     if (str(al.rank, 40) && !signUp) s.allegiance.rank = str(al.rank, 40);
     if (typeof al.captain === "string") s.allegiance.captain = str(al.captain, 60);
   }
-  s.allegiance.merit = Math.max(0, s.allegiance.merit + clamp(Math.round(num(result.merit_change)), -50, 50));
+  s.allegiance.merit = Math.max(0, s.allegiance.merit + clamp(Math.round(num(result.merit_change)), -200, 200));
   const promoted = promoteByMerit(s);
   if (promoted) notes.push(`_**Promoted!** Your record speaks for itself: you are now **${promoted}**._`);
 
@@ -2477,7 +2477,16 @@ export function awardVictory(s, foe, foePower, myPower) {
     // The Government keeps a quiet record of what you'd be worth; it goes public if you ever leave.
     const add = victoryBounty(s, foe, foePower, myPower, s.hiddenBounty);
     if (add > 0) s.hiddenBounty = Math.round(squeezeBounty(s.hiddenBounty, s.hiddenBounty + add, bountyCeiling(s)) / 1000) * 1000;
-    const merit = Math.round(foePower / 5) + (findCharacter(foe, s.era) ? 5 : 0); s.allegiance.merit += merit; return { merit };
+    const merit = Math.round(foePower / 5) + (findCharacter(foe, s.era) ? 5 : 0); s.allegiance.merit += merit;
+    // Field promotion: beating a named threat lifts you straight to the rank that matches it (a Warlord: the top
+    // rank below the seats, e.g. Vice Admiral). Merit is raised to that rank's mark so later promotions follow on.
+    const ladder = RANKS[s.allegiance.faction] || [], seat = ladder.findIndex((r) => SEAT_RANKS.has(r));
+    const top = (seat < 0 ? ladder.length : seat) - 1, warlord = s.seats.warlord.includes(foe);
+    if ((warlord || findCharacter(foe, s.era)) && top > 0) {
+      const at = warlord || foePower >= 70 ? top : Math.floor(top * clamp((foePower - 10) / 60, 0, 1));
+      s.allegiance.merit = Math.max(s.allegiance.merit, meritFor(at));
+    }
+    return { merit, promoted: promoteByMerit(s) };
   }
   if (isWarlord(s)) return {};
   const add = victoryBounty(s, foe, foePower, myPower);
