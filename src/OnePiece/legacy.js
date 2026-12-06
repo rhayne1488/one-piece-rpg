@@ -22,6 +22,8 @@ export const FEATS = [
   { id: "admiral", name: "Absolute Justice", desc: "Reach the rank of Admiral.", test: (s) => isWorldGov(s) && /^(Admiral|Fleet Admiral)$/.test(s.allegiance.rank) },
   { id: "pirate_king", name: "King of the Pirates", desc: "Reach Laugh Tale.", test: (s) => titlesOf(s).includes("pirateKing") },
   { id: "world_king", name: "King of the World", desc: "Topple the World Government and take the Empty Throne.", test: (s) => titlesOf(s).includes("worldKing") },
+  { id: "dragon_slayer", name: "Dragon Slayer", desc: "Kill a Celestial Dragon.", test: (s) => (s.slainDragons?.length || 0) >= 1 },
+  { id: "godslayer", name: "No Gods Above", desc: "Kill three Celestial Dragons.", test: (s) => (s.slainDragons?.length || 0) >= 3 },
   { id: "poneglyph", name: "The True History", desc: "Read a Road Poneglyph.", test: (s) => Object.values(s.poneglyphs).some(Boolean) },
   { id: "all_poneglyphs", name: "The Way to Laugh Tale", desc: "Read all four Road Poneglyphs.", test: allPoneglyphs },
   { id: "haki", name: "Haki Master", desc: "Reach Armament and Observation 3.", test: (s) => s.player.haki.armament >= 3 && s.player.haki.observation >= 3 },

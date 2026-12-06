@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STAT_KEYS, applyResult, migrate, newGame, powerOf, randomCharacter as anyCharacter } from "./state.js";
-import { BACKGROUNDS } from "./data/world.js";
+import { BACKGROUNDS, RACES, STYLES } from "./data/world.js";
 // Backgrounds with a head start (Haki, a bounty, another island) would make random tests flaky:
 // keep the random character on a plain background unless a test picks one.
 // Test characters start fruitless: a random fruit's passive (regeneration, a revive, a Logia body) would make
 // unrelated fights flaky. Tests about fruits give one explicitly.
-const randomCharacter = () => { const c = { ...anyCharacter(), fruit: "" }; return BACKGROUNDS[c.affiliation] ? { ...c, affiliation: "Bounty Hunter" } : c; };
+// INT/CHA change XP, prices and tribute: pinned so totals are exact.
+const randomCharacter = () => { const c0 = anyCharacter(), c = { ...c0, fruit: "", base: { ...c0.base, ...Object.fromEntries(["intellect", "charisma"].map((k) => [k, 9 - (STYLES.find((x) => x.id === c0.style)?.bonus?.[k] || 0) - Math.max(0, RACES.find((r) => r.id === c0.race)?.bonus?.[k] || 0)])) } }; return BACKGROUNDS[c.affiliation] ? { ...c, affiliation: "Bounty Hunter" } : c; };
 import { CHARACTERS } from "./data/characters.js";
 import { FACTIONS, LOCATIONS } from "./data/world.js";
 
@@ -692,7 +693,7 @@ test("the era shapes the roster: Romance Dawn, timeskip, Roger", async () => {
 
 test("recruiting is dice: crews aren't an automatic no, but loyal crews are hard", async () => {
   const { recruitChance, attemptRecruit, recruitWait, recruitSummary } = await import("./state.js");
-  let s = { ...newGame(randomCharacter()), location: "egghead" };
+  let s = { ...newGame(randomCharacter()), location: "egghead" }; s.player.stats.charisma = 10;
   s = applyResult(s, { narration: "x", relationship_changes: [{ name: "Jewelry Bonney", change: 100, bond: "friend" }, { name: "Roronoa Zoro", change: 100, bond: "friend" }] }, "a");
   const bonney = recruitChance(s, "Jewelry Bonney");
   const zoro = recruitChance(s, "Roronoa Zoro");
@@ -3016,4 +3017,72 @@ test("after the fall: SWORD and Impel Down serve the King, the bounty is frozen 
   // An older fallen save that already had govTaken still gets the missing forces.
   const old = migrate(JSON.parse(JSON.stringify({ ...t, fleet: t.fleet.filter((u2) => !["sword", "impeldown"].includes(u2.faction)) })));
   assert.ok(old.fleet.some((u2) => u2.faction === "sword") && old.fleet.some((u2) => u2.faction === "impeldown"));
+});
+
+test("a crew you took over seeks no payback; nobody free to come means nobody comes", async () => {
+  const { pursuitEvent, takeCrew } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "romance" });
+  s.allegiance = { ...s.allegiance, faction: "own", rank: "Captain" };
+  s.factions.arlong = -80; s.rival = null;
+  takeCrew(s, "Arlong");
+  assert.ok(s.factions.arlong >= 0, "a crew that bowed holds no grudge");
+  s.factions.arlong = -80; // an older save still holding it
+  for (let i = 0; i < 100; i++) assert.ok(!/Arlong/.test(pursuitEvent(s, () => 0)));
+});
+
+test("alliances: canon names, never a crewmate; a beaten Admiral is remembered as former", async () => {
+  const { claimSeats } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  s.crew.push({ name: "Nami", joined: 1, role: "Navigator", morale: 70, loyalty: 50, story: "untold", bonded: false, bounty: 0 });
+  const t = applyResult(s, { allies_gained: ["Trafalgar Law", "Nami"] }, "");
+  assert.deepEqual(t.allies, ["Trafalgar D. Water Law"]);
+  assert.deepEqual(migrate({ ...t, allies: ["Nami", "Trafalgar D. Water Law"] }).allies, ["Trafalgar D. Water Law"]);
+  const m = newGame({ ...randomCharacter(), era: "present", affiliation: "Marine" });
+  m.allegiance = { ...m.allegiance, faction: "marines", rank: "Vice Admiral" };
+  claimSeats(m, "Borsalino");
+  assert.ok(m.seats.admiral.includes(m.player.name));
+  assert.equal(m.ousted[0].name, "Borsalino");
+  assert.equal(migrate({ ...m, ousted: undefined }).ousted[0]?.name, "Borsalino", "older saves read it from the deeds");
+});
+
+test("the dead and unborn of an era don't move or show up", () => {
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  const t = applyResult(s, { character_moves: [{ name: "Portgas D. Ace", location: s.location }], present_characters: ["Portgas D. Ace"] }, "");
+  assert.ok(!t.present.includes("Portgas D. Ace"));
+  assert.notEqual(t.whereabouts["Portgas D. Ace"], s.location);
+});
+
+test("Marines get orders and hand prisoners over for merit; anyone else for the bounty on Government soil", async () => {
+  const { runOrders, handOver, canHandOver } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present", affiliation: "Marine" });
+  s.allegiance = { ...s.allegiance, faction: "marines", rank: "Captain", merit: 0 };
+  const lines = runOrders(s, () => 0.1);
+  assert.equal(s.orders.length, 1, lines.join());
+  const o = s.orders[0];
+  s.fates[o.target || "Buggy"] = { status: "captured", day: s.day };
+  if (o.kind === "patrol") s.location = o.loc;
+  runOrders(s, () => 0.99);
+  assert.equal(s.orders.length, 0);
+  assert.ok(s.allegiance.merit >= o.merit && s.orderLog[0].ok);
+  s.fates.Buggy = { status: "captured", day: s.day };
+  const h = handOver(s, "Buggy");
+  assert.ok(h.reward.merit > 0 && h.state.fates.Buggy.status === "arrested");
+  const p = newGame({ ...randomCharacter(), era: "present" });
+  p.allegiance = { ...p.allegiance, faction: "own", rank: "Captain" }; p.location = "newmarineford"; p.fates.Buggy = { status: "captured", day: 1 };
+  assert.ok(canHandOver(p));
+  assert.equal(handOver(p, "Buggy").state.player.berries, p.player.berries + 3189000000);
+});
+
+test("lovers get a tendency; killing a Celestial Dragon frees, pays and is a feat; INT and CHA pay off", async () => {
+  const { slayDragons, intXp, chaDiscount, TENDENCIES } = await import("./state.js");
+  const s = newGame({ ...randomCharacter(), era: "present" });
+  const t = applyResult(s, { relationship_changes: [{ name: "Nami", change: 30, note: "x", bond: "romance" }] }, "");
+  assert.ok(TENDENCIES[t.relations.Nami.tendency]);
+  const before = t.player.berries;
+  t.fates["Saint Charlos"] = { status: "dead", day: t.day };
+  assert.equal(slayDragons(t).length, 1);
+  assert.equal(slayDragons(t).length, 0, "once");
+  assert.ok(t.player.berries > before && t.slainDragons.includes("Saint Charlos"));
+  s.player.stats.intellect = 18; s.player.stats.charisma = 18;
+  assert.ok(intXp(s) > 1.2 && chaDiscount(s) === 0.16);
 });

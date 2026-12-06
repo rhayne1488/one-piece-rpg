@@ -8,7 +8,7 @@ import { JollyRoger, PixelSprite, PortraitArt, WikiPhoto, composeKit, sceneColor
 import { FATES, MOVES, armamentCoat, conquerorCoat, beatenIn, cantKill, combatRound, decideFate, fateChance, fruitKey, EFFECTS, fruitPassive, intentText, knownTechniques, transformations } from "./combat.js";
 import { FRUIT_PASSIVES, fruitTier } from "./data/fruitPassives.js";
 import { FLAG_PARTS, FLAG_COLORS, SKULLS, TINTED_HATS } from "./data/flags.js";
-import { HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, hasKeel, renameShip } from "./state.js";
+import { HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, hasKeel, renameShip, handOver, canHandOver, handOverMerit, chaDiscount } from "./state.js";
 
 export const berries = (n) => `฿${Number(n || 0).toLocaleString()}`;
 
@@ -339,10 +339,11 @@ export function CrewShip({ state, setState, act, busy, people }) {
   const [qty, setQty] = useState({}); // market: how many of each to buy
   const a = state.allegiance;
   const ship = SHIPS.find((x) => x.id === state.ship.type);
+  const price = (c) => Math.round(c * (1 - chaDiscount(state))); // what spend() really charges
   const tryBuy = (fn) => { try { setState(fn(state)); setMsg(""); } catch (e) { setMsg(e.message); } };
   const ladder = RANKS[a.faction] || (FACTIONS[a.faction] ? RANKS.pirate : null);
 
-  const SECS = [["crew", `Crew (${state.crew.length})`], ...(state.fleet?.length ? [["fleet", `Fleet (${state.fleet.length})`]] : []), ...(isEmperor(state) ? [["hierarchy", "Hierarchy"]] : []), ...(state.allies.length ? [["allies", `Allies (${state.allies.length})`]] : []), ["ship", "Ship"], ["market", "Market"], ["standing", "Standing"], ...(captives(state).length ? [["captives", `Captives (${captives(state).length})`]] : []), ...(crewStates(state).length ? [["rivals", "Rival Crews"]] : [])];
+  const SECS = [["crew", `Crew (${state.crew.length})`], ...(state.fleet?.length ? [["fleet", `Fleet (${state.fleet.length})`]] : []), ...(isEmperor(state) ? [["hierarchy", "Hierarchy"]] : []), ...(state.allies.length ? [["allies", `Allies (${state.allies.length})`]] : []), ["ship", "Ship"], ["market", "Market"], ["standing", "Standing"], ...(isWorldGov(state) ? [["orders", `Orders (${state.orders?.length || 0})`]] : []), ...(captives(state).length ? [["captives", `Captives (${captives(state).length})`]] : []), ...(crewStates(state).length ? [["rivals", "Rival Crews"]] : [])];
   return (
     <>
       <div className="op-tabs op-subtabs" role="tablist">
@@ -351,6 +352,17 @@ export function CrewShip({ state, setState, act, busy, people }) {
       {sec === "hierarchy" && isEmperor(state) && <Hierarchy state={state} setState={setState} />}
       {sec === "allies" && <Allies state={state} />}
       {sec === "rivals" && <RivalCrews state={state} setState={setState} act={act} busy={busy} />}
+      {sec === "orders" && isWorldGov(state) && <>
+        <p className="op-muted"><small>Orders from your superiors. The game checks them: capture the target (hand them over from Captives) or reach the island in time for merit; miss the deadline and you lose half of it.</small></p>
+        {(state.orders || []).map((o) => (
+          <div key={o.id} className="op-card">
+            <div className="op-row-between"><b><Sym name={o.kind === "capture" ? "chain" : "anchor"} /> {o.text}</b><span className="op-muted op-num">+{o.merit} merit</span></div>
+            <small className="op-muted op-num">From {o.from} · {Math.max(0, o.until - state.day)} days left</small>
+          </div>
+        ))}
+        {!state.orders?.length && <p className="op-muted">No orders right now. New ones come every few days.</p>}
+        {state.orderLog?.length > 0 && <><h3>Past orders</h3>{state.orderLog.slice().reverse().map((o, i) => <p key={i} className="op-muted"><small>Day {o.day}: {o.ok ? "✔" : "✘"} {o.text}</small></p>)}</>}
+      </>}
       {sec === "captives" && <>
         <p className="op-muted"><small>Prisoners in your hold. They can't fight you or leave until the story frees them.</small></p>
         {captives(state).map((n) => {
@@ -370,6 +382,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
               <div className="op-row op-wrap">
                 <button className="op-mini" disabled={busy} onClick={() => act(`I interrogate my captive ${n}.`)}>Interrogate</button>
                 <button className="op-mini op-num" disabled={busy} title="Settled by the game: they go free and you're paid" onClick={() => act(`Ransom ${n} (฿${ransomFor(state, n).toLocaleString()})`, (s) => { const r = ransomCaptive(s, n); return { state: r.state, summary: `[RANSOM — resolved by the game: ${n} is released and I was paid ฿${r.amount.toLocaleString()}; use berries_change 0 for it] I ransom my captive ${n}. Narrate the exchange: who pays and how.` }; })}>Ransom ฿{ransomFor(state, n).toLocaleString()}</button>
+                {canHandOver(state) && <button className="op-mini op-num" disabled={busy} title="Settled by the game: they go to Impel Down" onClick={() => act(`Hand ${n} over to the Marines`, (s) => { const r = handOver(s, n); return { state: r.state, summary: `[HAND-OVER — resolved by the game: ${n} is taken to Impel Down; ${r.reward?.merit ? `+${r.reward.merit} merit` : `the ฿${(r.reward?.berries || 0).toLocaleString()} bounty paid`}, already applied] I hand my captive ${n} over to the Marines. Narrate it.` }; })}>Hand Over ({isWorldGov(state) ? `+${handOverMerit(state, n)} merit` : `฿${(c?.bounty || 0).toLocaleString()}`})</button>}
                 <button className="op-mini" disabled={busy} onClick={() => act(`Set ${n} free`, (s) => ({ state: freeCaptive(s, n), summary: `[RELEASE — resolved by the game: ${n} is free] I set my captive ${n} free. Narrate it.` }))}>Set Free</button>
                 <button className="op-mini op-num" disabled={busy} title="Rolled by the game like recruiting: if they refuse, they stay your captive" onClick={() => act(`Win over ${n}`, (s) => winOverCaptive(s, n))}>Win Over ({recruitChance(state, n)}%)</button>
                 <button className="op-mini op-danger" disabled={busy} title={fruit && !catchIt ? `They hold the ${fruit}. Carry a plain fruit to catch it when they die.` : undefined} onClick={() => window.confirm(`Execute ${n}? There's no undoing a death.`) && act(`[EXECUTION — resolved by the game: ${n} is dead] I execute my captive ${n}. Narrate it true to the moment, and how the world reacts.`, (s) => executeCaptive(s, n))}>Execute{catchIt ? ` (claim the ${fruit})` : ""}</button>
@@ -550,7 +563,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
         <details key={m.name} className="op-card op-crew">
           <summary className="op-card-head">
             <Face name={m.name} era={state.era} />
-            <span className="op-crew-sum"><b>{m.name}</b> <small className="op-muted">{m.role}</small><br />
+            <span className="op-crew-sum"><b>{m.name}</b> <small className="op-muted">{m.role}</small>{(() => { const r = state.relations[m.name]; return r?.bond ? <small className={r.bond === "romance" ? "op-good" : "op-muted"}> · {r.bond === "romance" ? `Lover${r.tendency ? ` (${r.tendency})` : ""}` : r.bond}</small> : null; })()}<br />
               <small className="op-muted op-num">Power {m.power} · Morale {m.morale} · Loyalty {m.loyalty}</small>{!m.bonded && m.loyalty < 20 && <small className="op-error"> · may leave!</small>}
               {isAway(state, m.name) && <><br /><small className="op-away"><Sym name="logpose" /> Away: {missionOf(state, m.name).goal} · back ~Day {missionOf(state, m.name).until}</small></>}</span>
           </summary>
@@ -614,14 +627,14 @@ export function CrewShip({ state, setState, act, busy, people }) {
         {SHIPS.filter((x) => x.cost > (ship?.cost ?? 0) && (!x.gov || isWorldGov(state))).map((x) => (
           <div key={x.id} className="op-shop">
             <span><b>{x.name}</b> <small className="op-muted">hull {x.hull}{x.keel ? " · seastone keel" : ""} · {x.note}</small></span>
-            <button onClick={() => tryBuy((s) => buyShip(s, x.id))}>{berries(x.cost)}</button>
+            <button onClick={() => tryBuy((s) => buyShip(s, x.id))}>{berries(price(x.cost))}</button>
           </div>
         ))}
         <h4>Upgrades</h4>
         {SHIP_UPGRADES.map((u) => (
           <div key={u.id} className="op-shop">
             <span><b>{u.name}</b> <small className="op-muted">{u.note}</small></span>
-            {state.ship.upgrades.includes(u.id) || (u.id === "seastone" && hasKeel(state)) ? <span className="op-good">Installed</span> : <button onClick={() => tryBuy((s) => buyUpgrade(s, u.id))}>{berries(u.cost)}</button>}
+            {state.ship.upgrades.includes(u.id) || (u.id === "seastone" && hasKeel(state)) ? <span className="op-good">Installed</span> : <button onClick={() => tryBuy((s) => buyUpgrade(s, u.id))}>{berries(price(u.cost))}</button>}
           </div>
         ))}
       </div>
@@ -630,6 +643,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
 
       {sec === "market" && <>
       <h3>Market</h3>
+      {chaDiscount(state) > 0 && <p className="op-muted op-num"><small>Your Charisma gets you {Math.round(chaDiscount(state) * 100)}% off.</small></p>}
       <div className="op-card">
         {canShop(state) ? [["Supplies", SHOP.filter((x) => !x.slot)], ["Gear", SHOP.filter((x) => x.slot)]].map(([title, list]) => (
           <section key={title} className="op-market">
@@ -657,8 +671,8 @@ export function CrewShip({ state, setState, act, busy, people }) {
                           <button aria-label={`One more ${x.name}`} disabled={n >= 99} onClick={() => setN(n + 1)}>+</button>
                         </span>
                       )}
-                      <button className="op-num" disabled={state.player.berries < x.cost * n} onClick={() => { tryBuy((s) => buyItem(s, x.id, n)); setN(1); }}>
-                        Buy {berries(x.cost * n)}
+                      <button className="op-num" disabled={state.player.berries < price(x.cost * n)} onClick={() => { tryBuy((s) => buyItem(s, x.id, n)); setN(1); }}>
+                        Buy {berries(price(x.cost * n))}
                       </button>
                     </>}
                   </div>
@@ -943,7 +957,7 @@ function Allies({ state }) {
   return (
     <>
       <p className="op-muted"><small>Allies fight beside you when they're with you, and those with a crew of their own sail to your wars. Ally with a crew's leader and the whole crew is your ally, whatever each member thinks of you.</small></p>
-      {state.allies.map((n) => {
+      {state.allies.filter((n) => !state.crew.some((m) => m.name === n)).map((n) => {
         const c = findCharacter(n, state.era), loc = c && whereOf(state, c), crew = crews.find((x) => x.leader === n);
         return (
           <div key={n} className="op-card">

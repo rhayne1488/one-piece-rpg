@@ -22,7 +22,7 @@ import { earnFeats, endingOf, featName, lockedBackground, perksFor, readHall, re
 import {
   STAT_KEYS, activeSlotId, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
-  answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
+  answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
 import { ApiProviderSelector, ProviderSettingsPanel } from "../Game/GameUI/settings.jsx";
 import {
@@ -95,8 +95,8 @@ const STAT_HELP = {
   strength: "+8% damage per modifier point",
   speed: "+1 to hit and to dodge per point; helps fleeing and ambushes",
   durability: "−6% damage taken per point",
-  intellect: "wider critical range (19+ at +2, 18+ at +4); traps, studying foes, navigating storms",
-  charisma: "+3% recruit chance per point; your crew hits more often; flanking and taunts",
+  intellect: "+6% XP from everything per point; wider critical range (19+ at +2, 18+ at +4); traps, studying foes, navigating storms",
+  charisma: "+5% recruit chance, 4% off market prices (up to 20%) and +10% island tribute per point; your crew hits more often; flanking and taunts",
 };
 const fmtMod = (n) => `${n >= 0 ? "+" : ""}${n}`;
 
@@ -925,7 +925,8 @@ function People({ state, act, busy }) {
           {lovers(state).map((l) => (
             <div key={l.name} className="op-rel">
               <span>{l.name}</span>
-              <span className="op-good">{l.bond} · {attitudeLabel(l.attitude)} {l.attitude}</span>
+              <span className="op-good">{l.bond}{l.tendency ? ` (${l.tendency})` : ""} · {attitudeLabel(l.attitude)} {l.attitude}</span>
+              {l.tendency && <small className="op-muted">{TENDENCIES[l.tendency]}</small>}
             </div>
           ))}
         </>
@@ -934,7 +935,7 @@ function People({ state, act, busy }) {
       {rels.length ? rels.map(([n, r]) => (
         <div key={n} className="op-rel">
           <span>{n}</span>
-          <span className={r.attitude >= 0 ? "op-good" : "op-bad"}>{r.bond && `${r.bond} · `}{attitudeLabel(r.attitude)} {r.attitude}</span>
+          <span className={r.attitude >= 0 ? "op-good" : "op-bad"}>{r.bond && `${r.bond}${r.bond === "romance" && r.tendency ? ` (${r.tendency})` : ""} · `}{attitudeLabel(r.attitude)} {r.attitude}</span>
           {r.note && <small className="op-muted">{r.note}</small>}
         </div>
       )) : <p className="op-muted">You haven't made an impression on anyone yet.</p>}

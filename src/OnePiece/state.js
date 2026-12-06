@@ -194,10 +194,14 @@ export const hardStartPoints = (loc) => Math.max(0, Math.round((seaFoes(loc)[1] 
 // past that you have to fight stronger foes or sail to a harsher sea.
 export const trainingCeiling = (s) => Math.max(seaFoes(s.location)[1] + 10, ...s.crew.map((m) => m.power ?? 0));
 
+// INT: a quick study learns from everything, +6% XP per modifier point (never less than normal).
+export const intXp = (s) => 1 + 0.06 * Math.max(0, statMod(s.player.stats?.intellect ?? 10));
+// CHA: merchants give a charming face 4% off per modifier point (up to 20%), and ruled islands pay 10% more tribute.
+export const chaDiscount = (s) => clamp(0.04 * statMod(s.player.stats?.charisma ?? 10), 0, 0.2);
 export function gainXp(s, amount) {
   const p = s.player;
   if (amount <= 0 || p.level >= MAX_LEVEL) return 0;
-  p.xp += Math.round(amount * difficultyOf(s).xp * dangerXp(s));
+  p.xp += Math.round(amount * difficultyOf(s).xp * dangerXp(s) * intXp(s));
   let gained = 0;
   while (p.level < MAX_LEVEL && p.xp >= xpToNext(p.level)) {
     p.xp -= xpToNext(p.level);
@@ -471,6 +475,11 @@ export function migrate(raw) {
   s.day = Math.max(1, num(s.day) || 1);
   s.era = s.era || "present";
   for (const k of ["crew", "present", "journal", "log", "options", "deeds", "news", "allies", "quests", "arcs", "fruitRumors", "fruitsForSale", "govVault", "majorEvents", "missions"]) if (!Array.isArray(s[k])) s[k] = [];
+  for (const [n, r] of Object.entries(s.relations || {})) if (LOVE.test(r?.bond || "") && !r.tendency) r.tendency = loveTendency(s, n);
+  // Older saves: who lost a seat to the player is in the deeds.
+  s.ousted ||= s.deeds.flatMap((d) => { const m = /^Defeated (.+) and took their place as .*?(EMPEROR|FLEET ADMIRAL|ADMIRAL)/i.exec(d.text || "");
+    return m ? [{ name: m[1], seat: { emperor: "emperor", admiral: "admiral", "fleet admiral": "fleetAdmiral" }[m[2].toLowerCase()], day: d.day }] : []; });
+  s.allies = s.allies.filter((a) => !s.crew.some((m) => m.name === a?.name || m.name === a)); // a crewmate isn't also an ally
   // Hunters with no reason to want a fruit (an old roll could pick Law) drop out of their rumor.
   for (const r of s.fruitRumors) { const c = r.seeker && findCharacter(r.seeker, s.era); if (r.seeker && !(c && (FRUIT_MOTIVES[c.name] || FRUIT_MOTIVES[c.faction]))) r.seeker = ""; }
   s.missions = s.missions.filter((x) => MISSIONS.some((d) => d.id === x?.kind) && Array.isArray(x.crew) && Number.isFinite(x.until));
@@ -767,7 +776,7 @@ export function applyResult(state, result, actionText) {
     const loc = str(mv?.location, 40);
     const c = findCharacter(name, s.era);
     const from = c ? whereOf(s, c) : null;
-    if (!name || !(LOCATIONS[loc] || loc === "unknown" || loc === "deceased")) continue;
+    if (!name || !(LOCATIONS[loc] || loc === "unknown" || loc === "deceased") || from === "unborn" || from === "deceased") continue;
     if (captives(s).includes(name)) continue;
     if (LOCATIONS[loc] && LOCATIONS[from] && from !== loc) sendOnTheWay(s, name, from, loc);
     else s.whereabouts[name] = loc;
@@ -786,6 +795,7 @@ export function applyResult(state, result, actionText) {
     } else s.whereabouts[name] = "deceased";
   }
   settleDying(s, notes);
+  notes.push(...slayDragons(s));
   if (result.rival_seen === true && s.rival) s.rival.seen = true;
 
   // Quests: completing one earns the giver's trust automatically; failing costs it.
@@ -810,7 +820,9 @@ export function applyResult(state, result, actionText) {
 
   const leftAllies = new Set(strList(result.allies_lost).map((x) => x.toLowerCase()));
   const alliesBefore = new Set(s.allies);
-  s.allies = [...new Set([...s.allies.filter((a) => !leftAllies.has(a.toLowerCase())), ...strList(result.allies_gained).map((x) => x.slice(0, 60))])];
+  // Canon names (the AI writes "Law" for "Trafalgar Law"); crewmates are crew, not allies.
+  s.allies = [...new Set([...s.allies.filter((a) => !leftAllies.has(a.toLowerCase())), ...strList(result.allies_gained).map((x) => canonName(x.slice(0, 60), s.era))])]
+    .filter((a) => !s.crew.some((m) => m.name === a));
   if (!isWorldGov(s) && !isWarlord(s)) for (const a of s.allies) if (!alliesBefore.has(a)) mergeThreat(s, canonName(a, s.era), `an alliance with ${a}`);
 
   const bumpFaction = (id, change) => {
@@ -822,7 +834,8 @@ export function applyResult(state, result, actionText) {
     const change = clamp(Math.round(num(r.change)), -100, 100);
     const prev = s.relations[name] || { attitude: 0, note: "" };
     const bond = BONDS.includes(r.bond) ? r.bond : r.bond === "" ? "" : prev.bond || "";
-    s.relations[name] = { attitude: clamp(prev.attitude + change, -100, 100), note: str(r.note, 100) || prev.note, bond };
+    s.relations[name] = { ...prev, attitude: clamp(prev.attitude + change, -100, 100), note: str(r.note, 100) || prev.note, bond };
+    if (LOVE.test(bond) && !prev.tendency) s.relations[name].tendency = loveTendency(s, name);
     // Comrades notice how you treat one of their own.
     const canon = findCharacter(name, s.era);
     if (canon) bumpFaction(canon.faction, Math.trunc(change / 4));
@@ -866,7 +879,7 @@ export function applyResult(state, result, actionText) {
       if (state.present.includes(name) && state.location !== s.location) { s.whereabouts[name] = s.location; return true; } // travelling with you
       const where = whereOf(s, c);
       if (where === "captured") return true; // your prisoner, in the hold
-      if (where === "deceased") return false;
+      if (where === "deceased" || where === "unborn") return false;
       if (where === s.location || !LOCATIONS[where]) return true; // here already, or whereabouts unknown
       if (speaking.has(name)) { arrive(name); return true; }
       if (!s.enroute[name]) notes.push(`_${name} is far away at ${LOCATIONS[where].name} — about ${sendOnTheWay(s, name, where, s.location)} days out if they come here._`);
@@ -999,6 +1012,8 @@ export const whereOf = (state, c) => {
   const fate = state.fates?.[c.name]?.status;
   if (fate === "dead") return "deceased";
   if (state.crew?.some((m) => m.name === c.name)) return state.location;
+  // Dead or not yet born in this era: no story move brings them back (only the game's revival does).
+  if ((c.loc === "deceased" || c.loc === "unborn") && !state.revived?.[c.name]) return c.loc;
   if (fate === "captured" || (state.whereabouts[c.name] === "captured" && fate !== "released")) return "captured";
   return state.whereabouts[c.name] === "captured" ? c.loc : state.whereabouts[c.name] || c.loc;
 };
@@ -1054,7 +1069,8 @@ export const overusedCast = (state) => {
   return Object.keys(n).filter((k) => n[k] >= 4);
 };
 
-function spend(state, cost, what) {
+function spend(state, list, what) {
+  const cost = Math.round(list * (1 - chaDiscount(state)));
   if (state.player.berries < cost) throw new Error(`You need ฿${cost.toLocaleString()} for ${what}.`);
   const s = structuredClone(state);
   s.player.berries -= cost;
@@ -1147,10 +1163,16 @@ export function pursuitEvent(state, rng = Math.random) {
     && (!isTopTier(state) || WG_SIDE.has(f) || peers.has(f))
     && (!elite.has(f) || state.player.bounty >= 1e9)
     && !(state.day - (last[f] ?? -999) < (elite.has(f) ? 60 : 21))).sort((a, b) => a[1] - b[1]);
-  if (enemies.length && rng() < 0.06) {
-    const f = enemies[0][0];
+  // Only someone still free can come: a crew you took over, or whose members are all dead, jailed or yours, has nobody left.
+  const mine = new Set([...subordinates(state), ...state.crew.map((m) => m.name)]);
+  const avengers = (f) => rosterFor(state.era).filter((c) => c.faction === f && c.name !== state.player.name && !mine.has(c.name)
+    && !["dead", "dying", "captured"].includes(state.fates?.[c.name]?.status) && !["deceased", "captured"].includes(whereOf(state, c))).sort((a, b) => b.power - a.power);
+  const taken = new Set((state.fleet || []).map((u) => u.faction || findCharacter(u.from, state.era)?.faction));
+  const able = enemies.filter(([f]) => !taken.has(f) && avengers(f).length);
+  if (able.length && rng() < 0.06) {
+    const f = able[0][0];
     state.lastPayback = { ...last, [f]: state.day };
-    return `Agents of the ${FACTIONS[f].name} have tracked the player down seeking payback.`;
+    return `Agents of the ${FACTIONS[f].name} have tracked the player down seeking payback, led by ${avengers(f).slice(0, 3).map((c) => c.name).join(", ")} (only these can come; members who are dead, jailed or serve the player don't).`;
   }
   const b = state.player.bounty;
   // Rare: about 1 turn in 20 at 8M, 1 in 10 at 1B.
@@ -1330,6 +1352,18 @@ export const COHESION = {
 const LOVE = /romance|romantic|lover|love|girlfriend|boyfriend|partner|spouse|wife|husband|beloved|fianc|sweetheart|darling/i;
 export const lovers = (s) => Object.entries(s.relations || {}).filter(([n, r]) => LOVE.test(r?.bond || "")
   && s.fates?.[n]?.status !== "dead" && s.whereabouts?.[n] !== "deceased").map(([n, r]) => ({ name: n, ...r }));
+// How a lover behaves toward the player once they fall for them (their personality stays canon). Picked once.
+export const TENDENCIES = {
+  devoted: "openly adoring and loyal; always takes the player's side",
+  jealous: "gets jealous easily when the player is close to someone else; sulks or confronts them about it",
+  yandere: "sweet to the player but obsessive and possessive; quietly menacing toward anyone who gets close to the player (never harms the player)",
+  tsundere: "cold or prickly with the player in front of others, flustered and affectionate in private",
+  clingy: "wants to be at the player's side constantly and hates being left behind",
+  protective: "fiercely protective; throws themself between the player and any danger",
+  shy: "easily flustered; shows love through small gestures more than words",
+  playful: "teases and flirts with the player constantly",
+};
+export const loveTendency = (s, name) => { const k = Object.keys(TENDENCIES); let h = 0; for (const ch of name + s.player.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return k[h % k.length]; };
 const BOND_PULL = { nakama: 25, "sworn brother/sister": 25, friend: 15, romance: 15, student: 10, mentor: 5, rival: -10, "sworn enemy": -60, betrayed: -80 };
 export const RECRUIT_COOLDOWN = 5;
 
@@ -1340,7 +1374,7 @@ export function recruitChance(state, name) {
   const rel = state.relations[name] || { attitude: 0, bond: "" };
   const cohesion = c ? COHESION[c.faction] ?? 30 : 0;
   const gap = c ? Math.max(0, c.power - powerOf(state.player)) : 0;
-  const base = Math.round(20 + rel.attitude * 0.6 + (BOND_PULL[rel.bond] || 0) + fameOf(state).score / 4 - cohesion - gap + difficultyOf(state).odds + statMod(state.player.stats.charisma) * 3);
+  const base = Math.round(20 + rel.attitude * 0.6 + (BOND_PULL[rel.bond] || 0) + fameOf(state).score / 4 - cohesion - gap + difficultyOf(state).odds + statMod(state.player.stats.charisma) * 5);
   return clamp(Math.max(0, base) + (persuasion(state, name)?.bonus || 0), 0, 95); // a crewmate's talks add on top, even for the most hostile
 }
 
@@ -1947,7 +1981,7 @@ export const RULE_STYLES = {
 export const territories = (s) => Object.keys(LOCATIONS).filter((l) => controlOf(s, l) === "own");
 // The Government side doesn't rule islands, it protects them: always Protector, and they pay nothing.
 export const ruleOf = (s, loc) => (isWorldGov(s) ? "protect" : RULE_STYLES[s.rule?.[loc]] ? s.rule[loc] : "tribute");
-export const tributeOf = (s, loc) => (isWorldGov(s) ? 0 : RULE_STYLES[ruleOf(s, loc)].pay * (isEmperor(s) ? 2 : 1));
+export const tributeOf = (s, loc) => (isWorldGov(s) ? 0 : Math.round(RULE_STYLES[ruleOf(s, loc)].pay * (isEmperor(s) ? 2 : 1) * (1 + 0.1 * Math.max(0, statMod(s.player.stats?.charisma ?? 10)))));
 export function setRule(state, loc, style) {
   if (controlOf(state, loc) !== "own" || !RULE_STYLES[style] || isWorldGov(state)) return state;
   return { ...state, rule: { ...state.rule, [loc]: style } };
@@ -2005,6 +2039,7 @@ export function claimSeats(s, defeated) {
     if (i < 0 || list.includes(me)) return;
     list[i] = me;
     taken.push(seat);
+    s.ousted = [...(s.ousted || []), { name: defeated, seat, day: s.day }].slice(-20); // so the story never gives it back
   };
   if (pirate && !emperorGuard(s, defeated).length) take("emperor");
   if (marine) { take("fleetAdmiral"); if (!taken.length) take("admiral"); }
@@ -2667,6 +2702,8 @@ export function takeCrew(s, name) {
     added.push(crew);
   }
   mergeThreat(s, name, `the ${crewName}`);
+  const f = findCharacter(name, s.era)?.faction; // a crew that bowed holds no grudge
+  if (f && s.factions[f] < 0) s.factions[f] = 0;
   s.news.push({ day: s.day, text: `THE ${crewName.toUpperCase()} BOW TO ${s.player.name.toUpperCase()} AFTER ${name.toUpperCase()}'S DEFEAT!${added.length > 1 ? ` ${added.slice(1).join(", ")} follow them.` : ""}` });
   return added;
 }
@@ -3251,4 +3288,95 @@ export function applyTies(s) {
     }
   }
   return lines;
+}
+
+// ── Government side: prisoners go to the Marines, and superiors hand out orders. ──
+// A Marine/agent can hand a prisoner over anywhere (their ship reports to base) for merit; anyone else turns
+// one in for the bounty, only on a Government-held island and only while there is a Government.
+export const handOverMerit = (s, name) => { const c = findCharacter(name, s.era); return Math.round((c?.power ?? 20) / 4 + Math.min(40, (c?.bounty || 0) / 25e6)); };
+export const canHandOver = (s) => isWorldGov(s) || (!s.wgFallen && WG_MEMBERS.has(controlOf(s, s.location)));
+export function handOver(state, name) {
+  const s = structuredClone(state), c = findCharacter(name, s.era);
+  if (!canHandOver(s) || !captives(s).includes(name)) return { state, reward: null };
+  s.fates[name] = { ...s.fates[name], status: "arrested", day: s.day };
+  s.whereabouts[name] = "impeldown";
+  delete s.persuade?.[name];
+  const reward = isWorldGov(s) ? { merit: handOverMerit(s, name) } : { berries: c?.bounty || 0 };
+  if (reward.merit) s.allegiance.merit += reward.merit; else s.player.berries += reward.berries;
+  s.deeds.push({ day: s.day, text: `Handed ${name} over to the Marines`, kind: "other", targets: [name], notoriety: (c?.power ?? 0) >= 60 ? 2 : 1, location: s.location });
+  s.news.push({ day: s.day, text: `${name.toUpperCase()} DELIVERED TO IMPEL DOWN BY ${s.player.name.toUpperCase()}!` });
+  promoteByMerit(s);
+  return { state: s, reward };
+}
+
+const ORDER_GAP = 5, ORDER_MAX = 2;
+// Pirates worth chasing: alive, free, not yours, and not far beyond you.
+function wantedPirates(s) {
+  const me = powerOf(s.player), mine = new Set([...s.crew.map((m) => m.name), ...subordinates(s), ...allAllies(s)]);
+  return rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.bounty > 0 && c.power <= me + 10 && !mine.has(c.name)
+    && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && !s.orders.some((o) => o.target === c.name));
+}
+// Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
+export function runOrders(s, rng = Math.random) {
+  s.orders ||= [];
+  if (!isWorldGov(s)) { s.orders = []; return []; }
+  const lines = [];
+  for (const o of s.orders) {
+    const fate = s.fates?.[o.target]?.status;
+    o.ok = o.done = o.kind === "patrol" ? s.location === o.loc : ["arrested", "captured"].includes(fate) || captives(s).includes(o.target);
+    if (o.done) { s.allegiance.merit += o.merit; lines.push(`ORDERS COMPLETED: ${o.text} (+${o.merit} merit, applied by the game). A superior acknowledges it.`); }
+    else if (s.day > o.until || fate === "dead") {
+      const loss = Math.round(o.merit / 2);
+      s.allegiance.merit = Math.max(0, s.allegiance.merit - loss);
+      lines.push(`ORDERS FAILED: ${o.text} (−${loss} merit, applied by the game). A superior reprimands the player.`);
+      o.done = true;
+    }
+  }
+  s.orderLog = [...(s.orderLog || []), ...s.orders.filter((o) => o.done).map((o) => ({ text: o.text, day: s.day, ok: o.ok }))].slice(-8);
+  s.orders = s.orders.filter((o) => !o.done);
+  if (lines.length) promoteByMerit(s);
+  if (s.orders.length < ORDER_MAX && s.day - (s.lastOrder ?? -999) >= ORDER_GAP && rng() < 0.5) {
+    const prey = wantedPirates(s);
+    const near = Object.keys(LOCATIONS).filter((l) => l !== s.location && regionOf(l) === regionOf(s.location));
+    const from = s.allegiance.captain || "Marine HQ";
+    let o = null;
+    if (prey.length && rng() < 0.6) {
+      const c = prey[Math.floor(rng() * prey.length)], loc = whereOf(s, c);
+      o = { kind: "capture", target: c.name, loc, merit: Math.round(10 + c.power / 2), text: `Capture ${c.name} (last seen at ${LOCATIONS[loc].name.split(" (")[0]}) and hand them over` };
+    } else if (near.length) {
+      const loc = near[Math.floor(rng() * near.length)];
+      o = { kind: "patrol", target: "", loc, merit: 8, text: `Patrol ${LOCATIONS[loc].name.split(" (")[0]}` };
+    }
+    if (o) {
+      Object.assign(o, { id: `${o.kind}-${s.day}`, from, issued: s.day, until: s.day + (o.kind === "capture" ? 30 : 14) });
+      s.orders.push(o);
+      s.lastOrder = s.day;
+      lines.push(`NEW ORDERS from ${from}: ${o.text}, within ${o.until - s.day} days. Have a superior deliver them by Den Den Mushi or in person.`);
+    }
+  }
+  return lines;
+}
+
+// ── Slaying a Celestial Dragon: the world's most hated nobles. Their slaves go free, their gold is yours, the
+// oppressed cheer and the Government howls. Counts canon ones and the nameless "Saint …" the story kills. Mutates s.
+const DRAGON_GOLD = 50000000;
+export function slayDragons(s) {
+  s.slainDragons ||= [];
+  const canon = rosterFor(s.era).filter((c) => c.faction === "celestial" && c.loc !== "deceased"
+    && (s.fates?.[c.name]?.status === "dead" || s.whereabouts?.[c.name] === "deceased")).map((c) => c.name);
+  const nameless = Object.keys(s.whereabouts || {}).filter((n) => s.whereabouts[n] === "deceased" && /^Saint\b/i.test(n) && !findCharacter(n, s.era));
+  const fresh = [...canon, ...nameless].filter((n) => !s.slainDragons.includes(n));
+  const notes = [];
+  for (const name of fresh) {
+    s.slainDragons.push(name);
+    s.player.berries += DRAGON_GOLD;
+    for (const [f, d] of [["revolutionary", 15], ["fishman", 10], ["kuja", 10], ["celestial", -100], ["worldgov", -30]]) if (FACTIONS[f]) s.factions[f] = clamp((s.factions[f] || 0) + d, -100, 100);
+    s.deeds.push({ day: s.day, text: `Slew the Celestial Dragon ${name}`, kind: "other", targets: [name], notoriety: 3, location: s.location });
+    s.news.push({ day: s.day, text: `A CELESTIAL DRAGON IS DEAD! ${name.toUpperCase()} SLAIN BY ${s.player.name.toUpperCase()} — THE WORLD TREMBLES, AND THE SLAVES DANCE IN THE STREETS!` });
+    raiseBounty(s, s.player.bounty + 2e8, `Killed the Celestial Dragon ${name}`);
+    notes.push(`_🐉 **${name} is dead.** Their slaves' collars come off, their hoard of ฿${DRAGON_GOLD.toLocaleString()} is yours, and the oppressed everywhere cheer your name. (Celestial Dragons slain: ${s.slainDragons.length})_`);
+    s.aftermath = `${s.aftermath ? `${s.aftermath}
+` : ""}A CELESTIAL DRAGON WAS SLAIN (already applied by the game): ${name} is dead by the player's hand. Show the catharsis: slaves freed and weeping, crowds that dared not look up now cheering, other nobles fleeing in terror, the Government scrambling. It's a world-shaking act, and it should feel like one.`;
+  }
+  return notes;
 }
