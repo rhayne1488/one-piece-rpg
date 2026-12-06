@@ -1053,7 +1053,7 @@ function Hierarchy({ state, setState }) {
 }
 
 // Train your own Haki for several days.
-export function HakiDrill({ state, act, busy }) {
+export function HakiDrill({ state, setState, act, busy }) {
   const p = state.player;
   const options = ["armament", "observation", ...(p.haki.conqueror >= 1 ? ["conqueror"] : [])].filter((k) => p.haki[k] < hakiCap(p.level));
   const [picked, setPicked] = useState(() => options.slice(0, 1));
@@ -1089,6 +1089,9 @@ export function HakiDrill({ state, act, busy }) {
         <small className="op-muted op-num">{p.xp}/{xpToNext(p.level)} XP to level {p.level + 1}</small>
       </div>
       <p className="op-muted"><small>{powerOf(p) >= trainingCeiling(state) ? `You've outgrown everyone you can train against here (power ${trainingCeiling(state)}): fight stronger foes or sail to a harsher sea.` : `Training here can take you up to power ${trainingCeiling(state)}.`}{dangerXp(state) > 1 ? ` Dangerous waters: ×${dangerXp(state).toFixed(2)} XP from everything.` : ""}</small></p>
+      {isWorldGov(state) && (
+        <label className="op-check"><input type="checkbox" checked={!!state.ignoreOrders} onChange={(e) => setState({ ...state, ignoreOrders: e.target.checked || undefined })} /> Keep training through orders <small className="op-muted">(orders still come; any you miss cost half their merit)</small></label>
+      )}
       {msg && <small className="op-error">{msg}</small>}
     </div>
   );

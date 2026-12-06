@@ -3230,6 +3230,12 @@ test("on duty, long training stops when an order is due; a pirate trains the ful
   assert.match(r.summary, /called back to duty: ORDERS DUE TODAY: Patrol Loguetown/);
   assert.equal(r.state.orders.length, 1, "the order is still open");
   assert.equal(trainHakiDays(m, "observation", 30).state.day, m.day + 4);
+  // Keep training through orders: the full time, and the missed order is reported (and costs merit).
+  const stubborn = migrate({ ...m, ignoreOrders: true, allegiance: { ...m.allegiance, merit: 20 } });
+  const k = trainBody(stubborn, 8);
+  assert.equal(k.state.day, m.day + 8);
+  assert.match(k.summary, /ignored my orders to keep training: ORDERS FAILED: Patrol Loguetown/);
+  assert.equal(k.state.allegiance.merit, 16);
   const pirate = { ...m, allegiance: { faction: "own", rank: "Captain", captain: "", merit: 0 } };
   assert.equal(trainHakiDays(pirate, "observation", 10).state.day, m.day + 10);
 });

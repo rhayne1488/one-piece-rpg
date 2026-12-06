@@ -1437,7 +1437,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
         <details open>
           <summary>Haki &amp; Devil Fruit</summary>
           <Training state={state} />
-          <HakiDrill state={state} act={stage} busy={busy} />
+          <HakiDrill state={state} setState={setState} act={stage} busy={busy} />
           <p><small>Fruit: {[p.fruit, ...p.extraFruits].filter(Boolean).map((f) => fruitTier(f) ? `${f} [${fruitTier(f)} tier]` : f).join(" + ") || "none"}{p.bodyKnown && ` · ${p.multiFruit ? "body can hold many fruits" : "one fruit only"}`}</small></p>
           {fruitPassive(p).desc.map((d) => <p key={d} className="op-good"><small>In battle: {d}</small></p>)}
         </details>
