@@ -2265,6 +2265,8 @@ test("portrait kit: each body only gets its own hairstyles, old looks map to the
   assert.equal(kitHairFor({ hair: "tuft" }, "Male"), "flat", "old tuft saves get a style");
   assert.equal(kitHairFor(undefined, "Nonbinary"), KIT.male[0][0]);
   for (const [id] of [...KIT.male, ...KIT.female]) assert.ok(KIT_TO_SPRITE[id], id);
+  const { playerRecipe } = await import("./sprites.js");
+  assert.equal(playerRecipe({ name: "P", gender: "Female", look: { kitHair: "wavy", hair: "long" } }).hair[0], "wavy", "the sprite follows the portrait, even in an old save");
   assert.equal(cleanLook({ kitHair: "rm -rf" }), undefined);
   assert.deepEqual(cleanLook({ kitHair: "afro", hair: "tuft" }), { kitHair: "afro" }, "tuft is gone from the sprite list");
   const ramp = hairRamp("#1a1a1a");

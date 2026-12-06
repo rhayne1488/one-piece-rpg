@@ -1,4 +1,4 @@
-import { KIT, KIT_OUTFITS, kitBody, kitOutfitFor } from "./portraitKit.js";
+import { KIT, KIT_OUTFITS, KIT_TO_SPRITE, kitBody, kitHairFor, kitOutfitFor } from "./portraitKit.js";
 // Original, code-drawn chibi pixel sprites (no copied art). Every sprite shares one 20×22 body;
 // a recipe only picks colors, hair, hat and a few extras. Outlines are added automatically around
 // whatever was drawn, so shapes are plain fills. Minor characters have no recipe (spriteFor → null).
@@ -452,7 +452,9 @@ export function playerRecipe(p) {
   // Choices made in the look picker win over everything guessed above.
   const l = cleanLook(p.look) || {};
   const oldSkin = r.skin;
-  if (l.hair) r.hair[0] = l.hair;
+  // The sprite wears the portrait's hairstyle (saves from before a style got its own sprite hair kept an old one).
+  if (l.kitHair) r.hair[0] = KIT_TO_SPRITE[kitHairFor(l, p.gender)];
+  else if (l.hair) r.hair[0] = l.hair;
   if (l.hairColor) r.hair[1] = l.hairColor;
   for (const k of ["skin", "top", "pants"]) if (l[k]) r[k] = l[k];
   if ("hat" in l) r.hat = l.hat || null;
