@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { applyResult, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders } from "./state.js";
+import { applyResult, crewDynamics, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -244,6 +244,13 @@ export function rollEvents(state, rng = Math.random) {
     hints.push("ISLAND ARC: this island has no story arc yet. When it fits, start one with arc_start: a local conflict with a villain (canon or original) that fits the island and era.");
   } else if (s.arc?.stage === 2 && !s.arc.beaten) {
     hints.push(`ARC CLIMAX: ${s.arc.villain} confronts the player now. Start the fight with combat_start {name: "${s.arc.villain}", power: ${s.arc.villainPower}}.`);
+  }
+
+  // Crewmates on board interact with each other, true to how they get along (crewDynamics).
+  const pairs = crewDynamics(s);
+  if (pairs.length && rng() < 0.35) {
+    const d = pickWith(pairs, rng), role = (n) => s.crew.find((m) => m.name === n)?.role;
+    hints.push(`CREW INTERACTION: work in a short moment between ${d.a} (${role(d.a)}) and ${d.b} (${role(d.b)}) — they're ${d.kind}${d.note ? ` (${d.note})` : ""}, ${d.stage === "deep" ? "a bond grown deep over" : d.stage === "growing" ? "settling in after" : "still new after"} ${d.days} days together. Let them talk to each other in their own voices; it can be banter, a squabble, teamwork at their posts or a quiet word.`);
   }
 
   // Crew backstory: a happy, loyal crewmate opens up once.

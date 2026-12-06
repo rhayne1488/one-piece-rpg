@@ -7,7 +7,7 @@ import { fruitTier } from "./data/fruitPassives.js";
 import { cleanFlag, flagFromSeed } from "./data/flags.js";
 import { castIn, speakersIn } from "./story.js";
 import {
-  AFFILIATION_START, AFFILIATIONS, BACKGROUNDS, LEGACY_PERKS, BONDS, CANON_FRUITS, CREW_ROLES, DREAMS, FACTIONS, LOCATIONS, ORIGINS, RACES,
+  AFFILIATION_START, AFFILIATIONS, BACKGROUNDS, LEGACY_PERKS, BONDS, CANON_DYNAMICS, CANON_FRUITS, CREW_ROLES, DREAMS, DYNAMICS, FACTIONS, LOCATIONS, ORIGINS, RACES,
   ROAMERS, PLACES, FRUIT_MOTIVES, TIES, ANCIENT_WEAPONS, MISSIONS, CAPTAINS, CREW_MEMBERS, SUBORDINATES, CHARACTER_LOYALTY, CONTROL, FLEET_ORDERS, ORGS, DIFFICULTIES, LOYALTY_RULES, PONEGLYPH_READERS, SEATS, SHOP, WARLORD_ERAS, RANDOM_FRUITS, RANDOM_FRUIT_DESC, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE, WG_MEMBERS, WG_SIDE, seaFoes, LOOT,
 } from "./data/world.js";
 
@@ -495,7 +495,8 @@ export function migrate(raw) {
   s.autoTakeOver = !!s.autoTakeOver;
   s.wgPeaceDay = num(s.wgPeaceDay);
   if (!Array.isArray(s.bountyLog)) s.bountyLog = [];
-  for (const k of ["relations", "factions", "recruitTries", "fates", "enroute", "persuade"]) if (!s[k] || typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {};
+  for (const k of ["relations", "factions", "recruitTries", "fates", "enroute", "persuade", "dynamics"]) if (!s[k] || typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {};
+  for (const [k, d] of Object.entries(s.dynamics)) if (!DYNAMICS[d?.kind] || typeof d.a !== "string" || typeof d.b !== "string") delete s.dynamics[k];
   s.gameOver = s.gameOver === true;
   s.vows = Object.fromEntries(VOWS.map((v) => [v.id, s.vows?.[v.id] === true]));
   s.generation = Math.max(1, num(s.generation) || 1);
@@ -706,6 +707,12 @@ export function applyResult(state, result, actionText) {
     if (!member) continue;
     member.morale = clamp(member.morale + clamp(Math.round(num(m.morale)), -30, 30), 0, 100);
     changeLoyalty(member, clamp(Math.round(num(m.loyalty)), -30, 30), s.era);
+  }
+  // The story changed how two crewmates get along.
+  for (const d of Array.isArray(result.crew_dynamics) ? result.crew_dynamics : []) {
+    const find = (n) => s.crew.find((c) => c.name.toLowerCase() === canonName(str(n, 60), s.era).toLowerCase());
+    const a = find(d?.a), b = find(d?.b), kind = str(d?.kind, 30).toLowerCase();
+    if (a && b && a !== b && DYNAMICS[kind]) s.dynamics[dynamicKey(a.name, b.name)] = { a: a.name, b: b.name, kind, note: str(d.note, 80) };
   }
   // Something big done for a crewmate (saving their life, freeing their home…) bonds them for life.
   for (const name of strList(result.crew_bonded)) {
@@ -2933,6 +2940,54 @@ const TRAINABLE = new Set(["strength", "armament", "observation"]);
 // ── Crew missions ──
 export const missionOf = (s, name) => (s.missions || []).find((x) => x.crew.includes(name));
 export const isAway = (s, name) => Boolean(missionOf(s, name));
+
+// ── Crew dynamics: how two crewmates get along. Canon pairs first, then the story (crew_dynamics from the AI,
+// state.dynamics), then personality, roles and strength. It deepens the longer they've sailed together. ──
+const TRAITS = {
+  hot: /hot-?headed|short-?tempered|reckless|rash|brash|impulsive|hyper|loud|temper/i,
+  calm: /calm|stoic|cool-?headed|level-?headed|serious|composed|collected|stern/i,
+  proud: /proud|arrogant|competitive|cocky|narciss|ambitious|rival/i,
+  timid: /coward|timid|nervous|scared|shy|crybaby|anxious/i,
+  brave: /brave|fearless|protective|heroic|selfless/i,
+  goofy: /goofy|cheerful|carefree|silly|playful|jolly|joker|prank|fun-loving|laid-back|childlike/i,
+  shady: /cunning|scheming|ruthless|cold|manipulat|treacher|two-faced|sadistic|calculating/i,
+};
+const ROLE_DYNAMICS = [["Cook", "Doctor", "partners"], ["Navigator", "Helmsman", "partners"], ["Shipwright", "Technician", "partners"], ["Shipwright", "Scientist", "partners"],
+  ["Archaeologist", "Strategist", "partners"], ["Sniper", "Lookout", "partners"], ["Swordsman", "Swordsman", "rivals"], ["Swordsman", "Fighter", "rivals"], ["Fighter", "Fighter", "rivals"]];
+export const dynamicKey = (a, b) => [a, b].sort().join("|");
+export const dynamicStage = (days) => (days >= 60 ? "deep" : days >= 14 ? "growing" : "new");
+export function dynamicOf(s, x, y) {
+  const days = Math.max(0, s.day - Math.max(x.joined || 1, y.joined || 1));
+  const out = (a, b, kind, note = "") => ({ a: a.name, b: b.name, kind, note, days, stage: dynamicStage(days) });
+  const set = s.dynamics?.[dynamicKey(x.name, y.name)];
+  if (set) return set.a === y.name ? out(y, x, set.kind, set.note) : out(x, y, set.kind, set.note);
+  for (const [a, b, kind, note] of CANON_DYNAMICS) {
+    if (a === x.name && b === y.name) return out(x, y, kind, note);
+    if (a === y.name && b === x.name) return out(y, x, kind, note);
+  }
+  const t = (m) => { const p = findCharacter(m.name, s.era)?.personality || ""; return Object.fromEntries(Object.entries(TRAITS).map(([k, re]) => [k, re.test(p)])); };
+  const tx = t(x), ty = t(y);
+  if (tx.proud && ty.proud) return out(x, y, "rivals");
+  if (tx.calm && ty.hot) return out(x, y, "keeps in line");
+  if (ty.calm && tx.hot) return out(y, x, "keeps in line");
+  if (tx.brave && ty.timid) return out(x, y, "protective");
+  if (ty.brave && tx.timid) return out(y, x, "protective");
+  if (tx.goofy && ty.goofy) return out(x, y, "comic duo");
+  if (tx.hot && ty.hot) return out(x, y, "bickering");
+  if (tx.shady || ty.shady) return out(x, y, "wary");
+  const role = ROLE_DYNAMICS.find(([a, b]) => (a === x.role && b === y.role) || (a === y.role && b === x.role));
+  if (role) return out(x, y, role[2]);
+  const px = x.power || 0, py = y.power || 0;
+  if (px >= 2 * py && py > 0) return out(x, y, "mentor & student");
+  if (py >= 2 * px && px > 0) return out(y, x, "mentor & student");
+  return out(x, y, "friends");
+}
+// Every pair of crewmates on board (not away on a mission).
+export function crewDynamics(s) {
+  const aboard = s.crew.filter((m) => !isAway(s, m.name)), pairs = [];
+  for (let i = 0; i < aboard.length; i++) for (let j = i + 1; j < aboard.length; j++) pairs.push(dynamicOf(s, aboard[i], aboard[j]));
+  return pairs;
+}
 
 // Sends crewmates away. They leave the scene and can't fight, train or chat until they're back;
 // events.js resolves the mission when its day comes. Returns the new state and the turn text.

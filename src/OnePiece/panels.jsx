@@ -1,6 +1,6 @@
 // Play-screen panels: dice combat, quests & main quest, crew/ship/allegiance, wanted poster.
 import { useEffect, useRef, useState } from "react";
-import { ANCIENT_WEAPONS, FACTIONS, FLEET_ORDERS, LOCATIONS, MISSIONS, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, SHOP, STYLES } from "./data/world.js";
+import { ANCIENT_WEAPONS, DYNAMICS, FACTIONS, FLEET_ORDERS, LOCATIONS, MISSIONS, RANKS, ROAD_PONEGLYPHS, SHIP_UPGRADES, SHIPS, SHOP, STYLES } from "./data/world.js";
 import { sideChat } from "./engine.js";
 import { MUSIC_SLOTS, addTracks, exportMusic, importMusic, nextSong, refreshMusic, removeTrack, saveSoundSettings, sfx, soundSettings, trackNames } from "./audio.js";
 import { Sym } from "./symbols.jsx";
@@ -8,7 +8,7 @@ import { JollyRoger, PixelSprite, PortraitArt, WikiPhoto, composeKit, sceneColor
 import { FATES, MOVES, armamentCoat, conquerorCoat, beatenIn, cantKill, combatRound, decideFate, fateChance, fruitKey, EFFECTS, fruitPassive, intentText, knownTechniques, transformations } from "./combat.js";
 import { FRUIT_PASSIVES, fruitTier } from "./data/fruitPassives.js";
 import { FLAG_PARTS, FLAG_COLORS, SKULLS, TINTED_HATS } from "./data/flags.js";
-import { HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, hasKeel, renameShip, handOver, canHandOver, handOverMerit, chaDiscount } from "./state.js";
+import { HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, crewDynamics, hasKeel, renameShip, handOver, canHandOver, handOverMerit, chaDiscount } from "./state.js";
 
 export const berries = (n) => `฿${Number(n || 0).toLocaleString()}`;
 
@@ -596,6 +596,14 @@ export function CrewShip({ state, setState, act, busy, people }) {
           <CrewGear state={state} setState={setState} m={m} />
           <Bar label="Morale" value={m.morale} max={100} color="#ffd166" />
           <Bar label="Loyalty" value={m.loyalty} max={100} color={m.loyalty < 20 ? "#ef476f" : "#2a9d8f"} />
+          {(() => {
+            // How this crewmate gets along with the others on board.
+            const mine = crewDynamics(state).filter((d) => d.a === m.name || d.b === m.name);
+            return mine.length ? <ul className="op-dynamics">{mine.map((d) => {
+              const other = d.a === m.name ? d.b : d.a;
+              return <li key={other}><small><b>{other}</b>: <span title={DYNAMICS[d.kind]}>{d.kind}</span> <span className="op-muted">· {d.stage}, {d.days} days{d.note ? ` · ${d.note}` : ""}</span></small></li>;
+            })}</ul> : null;
+          })()}
           <p className="op-muted"><small>{m.story === "told" ? "Shared their past and dream" : m.morale >= 60 && m.loyalty >= 50 ? "Might open up soon…" : "Hasn't opened up yet — raise morale and loyalty"}</small></p>
           {m.bonded ? <p className="op-good"><small>♾ Bonded for life — will never leave or betray you.</small></p>
             : loyaltyRule(m.name, state.era).cap < 100 && <p className="op-muted"><small>Loyalty can never pass {loyaltyRule(m.name, state.era).cap}. {loyaltyRule(m.name, state.era).note}</small></p>}

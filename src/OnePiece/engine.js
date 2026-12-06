@@ -2,7 +2,7 @@
 import { callAI } from "../ai/client.js";
 import { extractJsonPayload } from "../ai/jsonRepair.js";
 import {
-  ANCIENT_WEAPONS, PLACES, BACKGROUNDS, BONDS, CREW_ROLES, ERAS, FACTIONS, SEAT_TITLES, SHOP, WARLORD_ERAS, LOCATIONS, MINORS, RACES, RANKS, ROAD_PONEGLYPHS, SEAS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE,
+  ANCIENT_WEAPONS, PLACES, BACKGROUNDS, BONDS, CREW_ROLES, DYNAMICS, ERAS, FACTIONS, SEAT_TITLES, SHOP, WARLORD_ERAS, LOCATIONS, MINORS, RACES, RANKS, ROAD_PONEGLYPHS, SEAS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE,
 } from "./data/world.js";
 import {
   DEED_KINDS, HAKI_KEYS, RULE_STYLES, ruleOf, territories, rivalEnd, gearDef, dyingList, wgLosses, STAT_KEYS, applyResult, controlOf, difficultyOf, hasPoneglyphReader, isWarlord, isEmperor, isTopTier, atWarWithWG, titlesOf, rosterFor, factionFame, overusedCast, fameOf, hakiCap, statMod, xpToNext, findCanonFruit, findCharacter, isWorldGov, loyaltyRule, memoryOf, powerOf,
@@ -11,7 +11,7 @@ import {
   linked,
   onlyAlive,
   route,
-  fleetOfficers, subordinates, hierarchyOf, alliedCrews, TENDENCIES,
+  fleetOfficers, subordinates, hierarchyOf, alliedCrews, TENDENCIES, crewDynamics,
 } from "./state.js";
 import { ARC_STAGES, applyEventResult, applyVoyage, rollEvents } from "./events.js";
 import { knownTechniques } from "./combat.js";
@@ -51,6 +51,9 @@ function buildSystemPrompt(state) {
     const away = mission ? ` [AWAY ON A MISSION: ${mission.goal}; back around Day ${mission.until} — NOT with the player, never in scenes until the game says they're back]` : "";
     return `- ${m.name} (${m.role}; morale ${m.morale}, loyalty ${m.loyalty}; bounty ${m.bounty.toLocaleString()}; ${growth})${away}${trust}${m.revived ? ` [revived as a ${m.revived}]` : ""}${c ? `: ${c.personality}${c.abilities ? ` Canon abilities: ${c.abilities}.` : ""}` : ""}`;
   });
+  // The most telling pairs first (anything but plain friends, then the longest together).
+  const dynamics = crewDynamics(state).sort((x, y) => (x.kind === "friends") - (y.kind === "friends") || y.days - x.days).slice(0, 15)
+    .map((d) => `- ${d.a} & ${d.b}: ${d.kind} — ${DYNAMICS[d.kind]}${d.note ? ` (${d.note})` : ""}; ${d.stage}, ${d.days} days together`);
   const relations = Object.entries(state.relations).slice(-25)
     .map(([n, r]) => `- ${n}: ${r.attitude > 0 ? "+" : ""}${r.attitude}${r.bond ? ` [${r.bond}${r.bond === "romance" && r.tendency ? ` · ${r.tendency} lover: ${TENDENCIES[r.tendency]}` : ""}]` : ""} (${r.note || ""})`);
   const fame = fameOf(state);
@@ -126,7 +129,9 @@ ${isEmperor(state) && hierarchyOf(state).length ? `HIERARCHY (the player, an Emp
 
 CREW${state.crewName ? ` (${state.crewName})` : ""}:
 ${crew.join("\n") || "- no crew yet"}
-
+${dynamics.length ? `CREW DYNAMICS (how crewmates get along with EACH OTHER; "new" pairs are still feeling it out, "growing" ones have their routines, "deep" ones finish each other's sentences and would die for each other). Crewmates talk, tease, argue and help each other in scenes, not only the player, true to these dynamics and their roles. When the story changes how two of them get along, set crew_dynamics:
+${dynamics.join("\n")}
+` : ""}
 RELATIONSHIPS (-100 hate .. +100 devoted; [bond]):
 ${relations.join("\n") || "- none yet"}
 Allies: ${state.allies.join(", ") || "none"}${alliedCrews(state).length ? ` | ALLIED CREWS (allied through their leader; every member is the player's ally even if they personally dislike them): ${alliedCrews(state).map((x) => `${x.leader}'s crew: ${x.members.join(", ")}`).join("; ")}` : ""}
@@ -201,7 +206,7 @@ Reply with ONLY one valid JSON object (every key in double quotes), no other tex
   "devil_fruit": "string", "items_gained": [], "items_lost": [],
   "ship": "short description of the ship's state", "ship_name": "string", "ship_type": "${SHIPS.map((x) => x.id).join(" | ")}", "ship_damage": 0, "crew_name": "string",
   "crew_join": [{ "name": "string", "role": "string" }], "crew_leave": ["name"],
-  "crew_changes": [{ "name": "string", "morale": 0, "loyalty": 0 }], "crew_bounties": [{ "name": "crewmate", "bounty": 0 }], "crew_bonded": ["name"], "body_examined": false,
+  "crew_changes": [{ "name": "string", "morale": 0, "loyalty": 0 }], "crew_bounties": [{ "name": "crewmate", "bounty": 0 }], "crew_bonded": ["name"], "crew_dynamics": [{ "a": "crewmate", "b": "crewmate", "kind": "${Object.keys(DYNAMICS).join("|")}", "note": "short why" }], "body_examined": false,
   "allegiance_change": { "faction": "faction id", "rank": "string", "captain": "name", "betrayal": false },
   "merit_change": 0,
   "relationship_changes": [{ "name": "string", "change": 0, "note": "short reason", "bond": "bond or omit" }],

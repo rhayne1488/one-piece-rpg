@@ -525,6 +525,42 @@ export const BONDS = ["friend", "nakama", "rival", "romance", "mentor", "student
 export const MINORS = new Set(["Tama", "Kozuki Momonosuke", "Tony Tony Chopper", "Aisa", "Charlotte Pudding", "Shirahoshi", "Carrot", "Rebecca", "Kaya", "Sugar"]);
 
 // ── Crew & ship ──
+// How two crewmates get along (state.js dynamicOf). One-way kinds read "the first … the second".
+export const DYNAMICS = {
+  rivals: "rivals who push each other to get stronger",
+  bickering: "bicker over everything, yet have each other's backs",
+  partners: "work hand in glove",
+  protective: "the first looks out for the second",
+  "comic duo": "a comic double act who egg each other on",
+  "keeps in line": "the first keeps the second in line",
+  "mentor & student": "the first teaches the second",
+  smitten: "the first is smitten with the second",
+  wary: "don't trust each other yet",
+  friends: "easy friends",
+};
+// Canon pairs, first name first for the one-way kinds.
+export const CANON_DYNAMICS = [
+  ["Roronoa Zoro", "Vinsmoke Sanji", "bickering", "marimo vs. curly-brow"],
+  ["Vinsmoke Sanji", "Nami", "smitten", ""],
+  ["Vinsmoke Sanji", "Nico Robin", "smitten", ""],
+  ["Nami", "Monkey D. Luffy", "keeps in line", "a fist on the head for every reckless idea"],
+  ["Usopp", "Monkey D. Luffy", "comic duo", ""],
+  ["Usopp", "Tony Tony Chopper", "comic duo", "Chopper believes every tall tale"],
+  ["Franky", "Usopp", "partners", "the ship's inventors"],
+  ["Nico Robin", "Tony Tony Chopper", "protective", ""],
+  ["Roronoa Zoro", "Monkey D. Luffy", "partners", "the captain's right hand"],
+  ["Jinbe", "Monkey D. Luffy", "mentor & student", ""],
+  ["Trafalgar D. Water Law", "Monkey D. Luffy", "wary", "Luffy never follows the plan"],
+  ["Killer", "Eustass Kid", "keeps in line", ""],
+  ["Portgas D. Ace", "Monkey D. Luffy", "protective", "big brother"],
+  ["Sabo", "Monkey D. Luffy", "protective", "big brother"],
+  ["Smoker", "Tashigi", "mentor & student", ""],
+  ["Koby", "Helmeppo", "bickering", "since Shells Town"],
+  ["Dracule Mihawk", "Roronoa Zoro", "mentor & student", ""],
+  ["Roronoa Zoro", "Perona", "bickering", "the Kuraigana years"],
+  ["Boa Hancock", "Monkey D. Luffy", "smitten", ""],
+];
+
 export const CREW_ROLES = ["First Mate", "Navigator", "Helmsman", "Cook", "Doctor", "Sniper", "Shipwright", "Musician", "Archaeologist", "Swordsman", "Fighter", "Lookout", "Scientist", "Technician", "Strategist", "Spy", "Crewmate"];
 
 export const SHIPS = [

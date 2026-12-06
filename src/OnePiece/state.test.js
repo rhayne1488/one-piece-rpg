@@ -2164,6 +2164,29 @@ test("Conqueror's: hidden birthright found by hard training or near death; creat
   assert.equal(combatRound({ ...f, player: { ...f.player, hp: low, kingly: false } }, "defend", () => 0.5).player.haki.conqueror, 0);
 });
 
+test("crew dynamics: canon pairs, personality, roles, story changes and time together", async () => {
+  const { crewDynamics, dynamicOf, dynamicStage, findCharacter } = await import("./state.js");
+  const { DYNAMICS, CANON_DYNAMICS } = await import("./data/world.js");
+  for (const [a, b, kind] of CANON_DYNAMICS) { assert.ok(findCharacter(a) && findCharacter(b), `${a} / ${b} are known characters`); assert.ok(DYNAMICS[kind], kind); }
+  const mate = (name, role = "Crewmate", joined = 1, power = 50) => ({ name, role, joined, power, morale: 60, loyalty: 60, bounty: 0, haki: {} });
+  const s = newGame(randomCharacter()); s.day = 80;
+  s.crew = [mate("Roronoa Zoro", "Swordsman"), mate("Vinsmoke Sanji", "Cook", 70), mate("Nami", "Navigator")];
+  const zs = dynamicOf(s, s.crew[0], s.crew[1]);
+  assert.equal(zs.kind, "bickering"); assert.equal(zs.days, 10); assert.equal(zs.stage, "new");
+  assert.deepEqual([dynamicOf(s, s.crew[2], s.crew[1]).a, dynamicOf(s, s.crew[2], s.crew[1]).kind], ["Vinsmoke Sanji", "smitten"], "one-way kinds keep their direction");
+  assert.equal(dynamicStage(20), "growing"); assert.equal(dynamicStage(60), "deep");
+  assert.equal(crewDynamics(s).length, 3);
+  // Unknown originals fall back on roles, then strength.
+  assert.equal(dynamicOf(s, mate("A", "Cook"), mate("B", "Doctor")).kind, "partners");
+  assert.deepEqual([dynamicOf(s, mate("A", "Crewmate", 1, 10), mate("B", "Crewmate", 1, 40)).a, dynamicOf(s, mate("A", "Crewmate", 1, 10), mate("B", "Crewmate", 1, 40)).kind], ["B", "mentor & student"]);
+  assert.equal(dynamicOf(s, mate("A"), mate("B")).kind, "friends");
+  // The story can change it; bad kinds and strangers are ignored.
+  const next = applyResult(s, { crew_dynamics: [{ a: "Sanji", b: "Zoro", kind: "Partners", note: "after Onigashima" }, { a: "Nami", b: "Nobody", kind: "rivals" }, { a: "Nami", b: "Zoro", kind: "lovers" }] });
+  const d = dynamicOf(next, next.crew[0], next.crew[1]);
+  assert.deepEqual([d.a, d.kind, d.note], ["Vinsmoke Sanji", "partners", "after Onigashima"]);
+  assert.equal(Object.keys(next.dynamics).length, 1);
+});
+
 test("portrait kit: each body only gets its own hairstyles, old looks map to the nearest, tints keep shading", async () => {
   const { KIT, kitHairFor, hairRamp, hairLevel, retint, KIT_TO_SPRITE } = await import("./portraitKit.js");
   const { cleanLook } = await import("./sprites.js");
