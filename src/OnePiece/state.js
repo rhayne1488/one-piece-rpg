@@ -776,19 +776,23 @@ export function applyResult(state, result, actionText) {
   if (s.crew.some((m) => m.name === "Shirahoshi")) advanceWeapon(s, "poseidon", "claimed");
   // People who were on the way and have now arrived.
   for (const [name, r] of Object.entries(s.enroute)) if (s.day >= r.arrive) { s.whereabouts[name] = r.to; delete s.enroute[name]; }
-  // Captives the story lets go, and any captive the player's own words ransom, free or hand over.
+  // Captives leave the hold only when the player's turn is about them (or through the Captives buttons, which
+  // settle it themselves): no escapes the story invents, and no word match on a passing mention.
   // A captive who just refused to be won over stays in the hold whatever the GM writes.
   const said = String(actionText || "");
   const held = /\[WIN OVER/.test(said) && !/SUCCESS\]/.test(said) ? captives(s).filter((n) => said.includes(n)) : [];
   // Prisoners who go to the Marines are locked up in Impel Down, not set free: with the reward when it's a proper
   // hand-over, or simply gone when the Marines seize them from a pirate.
   const toMarines = (n) => { if (!handOverIn(s, n)) jail(s, n); };
-  for (const raw of strList(result.captives_arrested)) { const n = canonName(raw, s.era); if (captives(s).includes(n) && !held.includes(n)) toMarines(n); }
-  for (const raw of strList(result.captives_released)) { const n = canonName(raw, s.era); if (captives(s).includes(n) && !held.includes(n)) release(s, n); }
-  const handing = /\b(hand(ed|ing)? .{0,30}\bover|turn(ed|ing)? .{0,30}\bin\b|to the (marines|government|navy)|impel down)/i.test(said);
-  if (!held.length && (handing || /\b(ransom|releas|free|let .{0,30}\bgo\b|trade|exchang)/i.test(said))) {
-    const named = new Set(castIn(said, rosterFor(s.era)));
-    for (const n of captives(s)) if (named.has(n) || said.includes(n)) { if (handing) toMarines(n); else release(s, n); }
+  const named = new Set(castIn(said, rosterFor(s.era)));
+  const mayLeave = (n) => captives(s).includes(n) && !held.includes(n) && (named.has(n) || said.includes(n));
+  for (const raw of strList(result.captives_arrested)) { const n = canonName(raw, s.era); if (mayLeave(n)) toMarines(n); }
+  for (const raw of strList(result.captives_released)) { const n = canonName(raw, s.era); if (mayLeave(n)) release(s, n); }
+  // A plain order in the player's words still takes if the GM forgets to list it: a sentence that starts
+  // "I ransom / free / release / let … go" or "I hand / turn / deliver …" and names the captive.
+  for (const line of said.split(/(?<=[.!?\n])/)) {
+    const free = /^\s*I (ransom|release|free|set\b.*\bfree|let\b.*\bgo\b)/i.test(line), give = /^\s*I (hand|turn|deliver|send)\b/i.test(line);
+    if (free || give) for (const n of captives(s)) if (mayLeave(n) && line.includes(n)) { if (give) toMarines(n); else release(s, n); }
   }
   // Moves between known islands take real travel time. Captives only leave through a release above.
   for (const mv of Array.isArray(result.character_moves) ? result.character_moves : []) {

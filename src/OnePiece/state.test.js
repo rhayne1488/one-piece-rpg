@@ -2163,7 +2163,7 @@ test("a captive the story releases is no longer held and can fight again; a move
   assert.equal(applyResult(s, { narration: "x", combat_start: { name: "Borsalino", power: 89 } }, "a").pendingCombat, undefined, "held: can't attack");
   const kept = applyResult(s, { narration: "x", character_moves: [{ name: "Borsalino", location: "egghead" }] }, "a");
   assert.deepEqual(captives(kept), ["Borsalino"]);
-  const r = applyResult(s, { narration: "x", captives_released: ["Borsalino"], combat_start: { name: "Borsalino", power: 89 } }, "a");
+  const r = applyResult(s, { narration: "x", captives_released: ["Borsalino"], combat_start: { name: "Borsalino", power: 89 } }, "I release Borsalino and dare him to fight.");
   assert.deepEqual(captives(r), []);
   assert.equal(r.fates.Borsalino.status, "released");
   assert.equal(r.pendingCombat?.name, "Borsalino");
@@ -2330,8 +2330,11 @@ test("captives: ransom pays and releases; freeing releases; typed ransoms and th
   // Typed in the box, with the AI forgetting to say so: still released.
   const typed = applyResult(s, { narration: "The Marines hand over the chest of gold.", berries_change: 50000000 }, "I ransom Borsalino back to the World Government.");
   assert.deepEqual(captives(typed), ["Crocodile"]);
-  // Released by the story, by name.
-  assert.deepEqual(captives(applyResult(s, { narration: "x", captives_released: ["Crocodile", "Nobody"] }, "a")), ["Borsalino"]);
+  // Released by the story, by name, when the player's turn is about them.
+  assert.deepEqual(captives(applyResult(s, { narration: "x", captives_released: ["Crocodile", "Nobody"] }, "I set Crocodile free.")), ["Borsalino"]);
+  // An escape the story invents on its own doesn't happen; nor does a passing mention or a refusal to let go.
+  assert.equal(captives(applyResult(s, { narration: "x", captives_released: ["Crocodile"] }, "I sail on.")).length, 2);
+  assert.equal(captives(applyResult(s, { narration: "x" }, "I won't let Crocodile go. I trade insults with Borsalino.")).length, 2);
   // Talking about a captive without letting them go keeps them.
   assert.equal(captives(applyResult(s, { narration: "x" }, "I interrogate Crocodile.")).length, 2);
 });
@@ -3169,7 +3172,7 @@ test("prisoners handed to the Marines go to Impel Down and stay there; freed one
   assert.equal(t.fates.Queen.status, "arrested");
   assert.equal(whereOf(t, findCharacter("Queen", t.era)), "impeldown");
   assert.ok(t.allegiance.merit > 0, "merit for the hand-over");
-  t = applyResult(t, { narration: "x", captives_arrested: ["King"], character_moves: [{ name: "Queen", location: "wano" }] }, "a");
+  t = applyResult(t, { narration: "x", captives_arrested: ["King"], character_moves: [{ name: "Queen", location: "wano" }] }, "Take King to the Marine base.");
   assert.equal(t.fates.King.status, "arrested", "the story can send them too");
   assert.equal(whereOf(t, findCharacter("Queen", t.era)), "impeldown", "the jailed don't wander off");
   t = applyResult(t, { narration: "x" }, "I set Jack free.");

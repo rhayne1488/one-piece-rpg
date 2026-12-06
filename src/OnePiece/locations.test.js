@@ -21,7 +21,7 @@ test("the story can't move a captive away; only a release frees them", () => {
   const s = withCaptive();
   const moved = applyResult(s, { narration: "…", character_moves: [{ name: "Tashigi", location: "punkhazard" }] }, "wait");
   assert.ok(captives(moved).includes("Tashigi"));
-  const freed = applyResult(s, { narration: "…", captives_released: ["Tashigi"], character_moves: [{ name: "Tashigi", location: "punkhazard" }] }, "wait");
+  const freed = applyResult(s, { narration: "…", captives_released: ["Tashigi"], character_moves: [{ name: "Tashigi", location: "punkhazard" }] }, "I let Tashigi go.");
   assert.ok(!captives(freed).includes("Tashigi"));
   assert.equal(freed.enroute.Tashigi?.to, "punkhazard");
 });
