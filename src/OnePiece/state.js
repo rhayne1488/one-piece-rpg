@@ -3428,6 +3428,23 @@ export function runOrders(s, rng = Math.random) {
 // ── Slaying a Celestial Dragon: the world's most hated nobles. Their slaves go free, their gold is yours, the
 // oppressed cheer and the Government howls. Counts canon ones and the nameless "Saint …" the story kills. Mutates s.
 const DRAGON_GOLD = 50000000;
+// ── Purging the Celestial Dragons: once you hold Mary Geoise, you can wipe out the nobles still living there.
+// Children, your crew and anyone you're on good terms with (like the reformed Mjosgard, if you befriended him) are spared.
+export const canPurgeDragons = (s) => s.location === "maryGeoise" && controlOf(s, "maryGeoise") === "own" && !s.dragonsPurged;
+export function purgeDragons(state) {
+  if (!canPurgeDragons(state)) throw new Error("You must hold Mary Geoise and stand in it.");
+  const s = structuredClone(state);
+  const doomed = rosterFor(s.era).filter((c) => c.faction === "celestial" && c.age !== "child" && c.name !== s.player.name && whereOf(s, c) === "maryGeoise"
+    && !s.crew.some((m) => m.name === c.name) && (s.relations?.[c.name]?.attitude ?? 0) < 25).map((c) => c.name);
+  for (const n of doomed) { s.fates[n] = { ...s.fates[n], status: "dead", day: s.day, by: "purge", location: s.location }; s.whereabouts[n] = "deceased"; }
+  s.dragonsPurged = true;
+  s.factions.celestial = -100;
+  slayDragons(s);
+  s.news.push({ day: s.day, text: `THE HOLY LAND RUNS RED! ${s.player.name.toUpperCase()} PURGES THE CELESTIAL DRAGONS — 800 YEARS OF THE WORLD'S NOBILITY ENDS IN A DAY!` });
+  s.deeds.push({ day: s.day, text: "Purged the Celestial Dragons from Mary Geoise", kind: "other", targets: doomed, notoriety: 5, location: s.location });
+  return { state: s, summary: `[PURGE — resolved by the game] Holding Mary Geoise, I order the Celestial Dragons purged. ${doomed.length ? `Slain: ${doomed.join(", ")}, along with the nameless nobles of the Holy Land` : "The nameless nobles of the Holy Land are slain"}. Their slaves are freed and their palaces stand empty. Narrate it with the weight it deserves: the freed slaves, the terror, how my crew and allies each react in character (some cheer, some are shaken), and the world's reaction (day_advance 0).` };
+}
+
 export function slayDragons(s) {
   s.slainDragons ||= [];
   const canon = rosterFor(s.era).filter((c) => c.faction === "celestial" && c.loc !== "deceased"

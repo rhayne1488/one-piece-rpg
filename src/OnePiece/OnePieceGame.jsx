@@ -20,7 +20,7 @@ import { Combat, CrewShip, HakiDrill, Quests, SideChat, SoundSettings, Territory
 import { Checkpoints, Epilogue, HallOfLegends, Medal, Recap } from "./legends.jsx";
 import { earnFeats, endingOf, featName, lockedBackground, perksFor, readHall, recordRun } from "./legacy.js";
 import {
-  STAT_KEYS, activeSlotId, autoCheckpoint, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
+  STAT_KEYS, activeSlotId, autoCheckpoint, canPurgeDragons, purgeDragons, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
   answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
@@ -55,6 +55,19 @@ const MORE_ACTIONS = [
     ["Flirt with", (n) => `I flirt with ${n}.`],
     ["Ask on a date", (n) => `I ask ${n} out on a date.`],
     ["Confess feelings", (n) => `I confess my feelings to ${n}.`],
+  ]],
+  // Only for a partner (a romantic bond). Kept PG-13: anything further fades to black.
+  ["Partner", [
+    ["Hold hands", (n) => `I take ${n}'s hand and keep holding it.`],
+    ["Kiss", (n) => `I kiss ${n}.`],
+    ["Embrace", (n) => `I pull ${n} into a long embrace.`],
+    ["Cuddle up", (n) => `I cuddle up with ${n} somewhere quiet and we just talk.`],
+    ["Give a gift", (n) => `I give ${n} a gift I picked out with them in mind.`],
+    ["Cook for them", (n) => `I cook a meal for ${n}, just the two of us.`],
+    ["Stargaze together", (n) => `I take ${n} up on deck at night to watch the stars together.`],
+    ["Spend the night together", (n) => `I spend the night with ${n} (fade to black; show the morning after).`],
+    ["Comfort them", (n) => `I notice something is weighing on ${n} and comfort them.`],
+    ["Propose marriage", (n) => `I ask ${n} to marry me.`],
   ]],
   ["Underhanded", [
     ["Provoke", (n) => `I provoke ${n}, mocking them in front of everyone.`],
@@ -670,7 +683,8 @@ function CharacterCard({ c, state, act, busy, onFight, file = false }) {
   const rel = state.relations[c.name];
   const isCrew = state.crew.some((m) => m.name === c.name);
   const fate = state.fates?.[c.name];
-  const groups = MORE_ACTIONS.filter(([g]) => g !== "Romance" || (!MINORS.has(c.name) && c.age !== "child"));
+  const adult = !MINORS.has(c.name) && c.age !== "child";
+  const groups = MORE_ACTIONS.filter(([g]) => (g !== "Romance" || adult) && (g !== "Partner" || (adult && lovers(state).some((l) => l.name === c.name))));
   return (
     <div className="op-card">
       <div className="op-card-head">
@@ -1545,6 +1559,10 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
                 if (!window.confirm(`Raid the Government's Devil Fruit vault? ${state.govVault.length} fruit${state.govVault.length === 1 ? "" : "s"} inside, ${vaultChance(state)}% chance. Win or lose, the Government won't forget it.`)) return;
                 try { raidVault(state); stage("Raid the Government's fruit vault", (s) => raidVault(s)); } catch (e) { window.alert(e.message); }
               }}>{vaultWait(state) ? `Vault on alert ${vaultWait(state)}d` : `Raid the Fruit Vault (${state.govVault.length})`}</button>}
+              {canPurgeDragons(state) && <button className="op-mini" disabled={busy || !!state.combat} onClick={() => {
+                if (!window.confirm("Purge the Celestial Dragons? Every adult noble still in Mary Geoise dies (children, your crew and your friends are spared). This can't be undone.")) return;
+                stage("Purge the Celestial Dragons", (s) => purgeDragons(s));
+              }}>Purge the Celestial Dragons</button>}
               {arenaOpen(state) && <button className="op-mini" disabled={busy || arenaWait(state) > 0 || !!state.combat} title="Three rounds, ฿1,000,000 entry" onClick={() => {
                 try { enterArena(state); stage("Enter the arena", (s) => enterArena(s)); } catch (e) { window.alert(e.message); }
               }}>{arenaWait(state) ? `Next tournament in ${arenaWait(state)}d` : state.location === "dressrosa" ? "Enter the Corrida Colosseum" : "Enter the Festival Tournament"}</button>}

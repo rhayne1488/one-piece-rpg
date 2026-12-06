@@ -667,6 +667,19 @@ test("every island has a valid ruler", async () => {
   }
 });
 
+test("holding Mary Geoise lets you purge its Celestial Dragons once, sparing friends", async () => {
+  const { canPurgeDragons, purgeDragons } = await import("./state.js");
+  const g = newGame(randomCharacter());
+  assert.equal(canPurgeDragons({ ...g, location: "maryGeoise" }), false, "not yours yet");
+  const s = { ...g, location: "maryGeoise", control: { ...g.control, maryGeoise: "own" }, relations: { "Saint Mjosgard": { attitude: 60 } } };
+  assert.ok(canPurgeDragons(s));
+  const r = purgeDragons(s).state;
+  assert.equal(r.fates["Saint Charlos"].status, "dead");
+  assert.notEqual(r.fates["Saint Mjosgard"]?.status, "dead", "a friend is spared");
+  assert.ok(r.slainDragons.includes("Saint Charlos"));
+  assert.equal(canPurgeDragons(r), false, "only once");
+});
+
 test("1497 has no Blackbeard or Red Hair crews, an Elbaph of children and era rulers", async () => {
   const { rosterFor, controlOf } = await import("./state.js");
   const { ERA_CONTROL } = await import("./data/world.js");
