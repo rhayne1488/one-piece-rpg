@@ -24,10 +24,10 @@ import {
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
   answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
-import { ApiProviderSelector, ProviderSettingsPanel } from "../Game/GameUI/settings.jsx";
+import { ApiProviderSelector, ProviderSettingsPanel } from "../ai/ProviderSettings.jsx";
 import {
   getStoredProvider, loadProviderSettingsFormState, normalizeProvider, persistProviderSetting,
-} from "../Game/AI/providerConfig.js";
+} from "../ai/providerConfig.js";
 
 const attitudeLabel = (a) => (a >= 60 ? "Devoted" : a >= 25 ? "Friendly" : a > -25 ? "Neutral" : a > -60 ? "Hostile" : "Sworn enemy");
 

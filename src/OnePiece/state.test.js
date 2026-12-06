@@ -362,7 +362,7 @@ test("game-decided notes appear after the turn's narration", () => {
 });
 
 test("AI JSON with bare keys (notoriety: 1) is repaired, strings untouched", async () => {
-  const { repairLooseJson } = await import("../Game/AI/jsonRepair.js");
+  const { repairLooseJson } = await import("../ai/jsonRepair.js");
   // Shape of a real broken reply from a player's game.
   const broken = `{
   "narration": "Stelle strides through District 4. Note: thieves, beware: she hits hard {really}, ok?",
@@ -399,7 +399,7 @@ test("quest completion matches reworded titles; manual complete pays out once", 
 });
 
 test("AI JSON with thousands separators (-50,000) is repaired; arrays and strings untouched", async () => {
-  const { repairLooseJson } = await import("../Game/AI/jsonRepair.js");
+  const { repairLooseJson } = await import("../ai/jsonRepair.js");
   // Shape of a real broken reply from a player's game.
   const broken = '{ "narration": "Paulie wants 1,000,000 berries, -50,000 off.", "berries_change": -50,000, "bounty": 8,000,000, "list": [1,234], "day_advance": 5 }';
   assert.throws(() => JSON.parse(broken));
@@ -1282,7 +1282,7 @@ test("taking on a crew while flagless makes you its captain, old saves too", () 
 });
 
 test("a stray markdown bullet before a key doesn't break the AI reply", async () => {
-  const { repairLooseJson } = await import("../Game/AI/jsonRepair.js");
+  const { repairLooseJson } = await import("../ai/jsonRepair.js");
   const broken = '{ "narration": "A *bold* move.", "day_advance": 7,\n\n* "options": ["Set sail"], "game_over": false }';
   const fixed = JSON.parse(repairLooseJson(broken));
   assert.deepEqual(fixed.options, ["Set sail"]);
@@ -2075,7 +2075,7 @@ test("Devil Fruits: one of each, proper names, and a codex of them all", async (
 });
 
 test("a GM reply cut off mid-JSON still yields its fields instead of raw text", async () => {
-  const { salvageCutJson } = await import("../Game/AI/jsonRepair.js");
+  const { salvageCutJson } = await import("../ai/jsonRepair.js");
   const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
   const cut = '{ "narration": "He said \\"no\\", then left.", "location": "punkhazard", "berries_change": 11328000, "combat_start": { "name": "Borsalino", "power": 98 }, "news": [ "a", "b" ], "journal": "Mastered haki.",';
   const r = salvageCutJson(cut, parse);
@@ -2763,7 +2763,7 @@ test("auto-rank fills the hierarchy like a pyramid by power, time served or loya
 });
 
 test("a GM reply with bare quotes inside its narration still parses", async () => {
-  const { repairLooseJson } = await import("../Game/AI/jsonRepair.js");
+  const { repairLooseJson } = await import("../ai/jsonRepair.js");
   const broken = '{"narration": "Robin notes, \'The "Man with the Burn Scar"—a phantom.\' Then: "Go," she says, "now"!", "location": "egghead", "options": ["Dock", "Train"]}';
   assert.throws(() => JSON.parse(broken));
   const fixed = JSON.parse(repairLooseJson(broken));
@@ -2775,7 +2775,7 @@ test("a GM reply with bare quotes inside its narration still parses", async () =
 });
 
 test("a GM reply with a stray markdown dash before a key still parses", async () => {
-  const { repairLooseJson } = await import("../Game/AI/jsonRepair.js");
+  const { repairLooseJson } = await import("../ai/jsonRepair.js");
   const broken = '{\n  "journal": "Banquet on the Camelot - a test - done",\n  - "options": [\n    "Sail to Elbaf",\n    - "Train"\n  ],\n  "hp_change": -5\n}';
   assert.throws(() => JSON.parse(broken));
   const fixed = JSON.parse(repairLooseJson(broken));

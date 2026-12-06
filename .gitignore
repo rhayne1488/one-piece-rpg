@@ -15,23 +15,6 @@ dist-ssr
 release
 *.local
 
-# Web-mode seed (generated from server/data/scenarios/default by
-# scripts/seed-web-defaults.mjs at `npm run build:web`; never committed, never
-# in the local build).
-/src/runtime/web/generated/
-
-# Vendored Fantasy Map Generator (fetched at runtime by scripts/fetch-fmg.mjs)
-/fmg/
-server/data/*
-!server/data/scenarios/
-
-# Large world-map binaries — hosted as GitHub Release assets and downloaded by
-# scripts/fetch-map-assets.mjs, not committed (they used to be in Git LFS, whose
-# free bandwidth a few installs exhausted). See scripts/map-assets.json.
-/public/assets/*.pmtiles
-/public/assets/regions-seed.geojson
-/public/assets/cities-seed.json
-/server/data/scenarios/default/regions.geojson
 .key
 CLAUDE.md
 
@@ -46,11 +29,8 @@ CLAUDE.md
 *.sln
 *.sw?
 
-# Content-node runtime store (hash-named blobs, populated by scripts/populate-node.mjs)
-/node-content/
-
-# Offline root signing PRIVATE key — never commit
-/trust/*.key.pem
-
 # Local Claude Code tooling
 .claude/
+
+# Old Open Historia local data (no longer used)
+server/data/

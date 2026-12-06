@@ -1,6 +1,6 @@
 // One Piece RPG engine: builds the Game Master prompt and runs one AI turn.
-import { callAI } from "../Game/AI/main.jsx";
-import { extractJsonPayload } from "../Game/AI/gameplay.js";
+import { callAI } from "../ai/client.js";
+import { extractJsonPayload } from "../ai/jsonRepair.js";
 import {
   ANCIENT_WEAPONS, PLACES, BACKGROUNDS, BONDS, CREW_ROLES, ERAS, FACTIONS, SEAT_TITLES, SHOP, WARLORD_ERAS, LOCATIONS, MINORS, RACES, RANKS, ROAD_PONEGLYPHS, SEAS, SHIP_UPGRADES, SHIPS, STYLES, TREASURE,
 } from "./data/world.js";

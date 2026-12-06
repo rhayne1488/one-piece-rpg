@@ -1,4 +1,4 @@
-<!-- Built on Open Historia — portions © 2026 Nicholas Krol / the Open-Historia Organization, MIT (see LICENSE and src/Editor/LICENSE). -->
+<!-- Built on Open Historia — portions © 2026 Nicholas Krol / the Open-Historia Organization, MIT (see LICENSE). -->
 <h1 align="center">One Piece: Grand Line Saga</h1>
 
 <p align="center"><strong>An AI-narrated open-world One Piece RPG. Make your own pirate, Marine or revolutionary and write your own legend on the Grand Line.</strong></p>
@@ -43,11 +43,11 @@ Or run `node server/server.js` and open http://localhost:3000 in a browser. For 
 |---|---|
 | `src/OnePiece/` | The game: rules (`state.js`), UI (`OnePieceGame.jsx`, `panels.jsx`), combat, AI prompts (`engine.js`) |
 | `src/OnePiece/data/` | Characters, islands, factions, Devil Fruits, crews |
-| `src/Game/AI/` | AI provider calls and reply parsing |
+| `src/ai/` | AI provider calls, provider settings and reply parsing (reusable by other games) |
 | `server/` | Local server the desktop app runs |
 | `electron/` | Desktop app shell |
 
-The original Open Historia world-map game this was built on still opens with `?classic=1`.
+To start another game from this one, see [docs/GAME-KIT.md](docs/GAME-KIT.md).
 
 ## Credits
 

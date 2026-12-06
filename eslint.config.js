@@ -22,7 +22,7 @@ export default defineConfig([
   },
   {
     // The One Piece game is plain JS/JSX; tests run in Node.
-    files: ['src/OnePiece/**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx}', 'server/**/*.js'],
     extends: [js.configs.recommended, reactHooks.configs.flat.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
