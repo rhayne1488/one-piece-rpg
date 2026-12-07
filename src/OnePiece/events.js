@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, PLACES, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { crossesCalmBelt, applyResult, crewDynamics, lovers, TENDENCIES, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders } from "./state.js";
+import { crossesCalmBelt, applyResult, crewDynamics, lovers, TENDENCIES, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders, musterForWar, marineHQ } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -289,6 +289,10 @@ export function rollEvents(state, rng = Math.random) {
   if (s.bigEvent?.phase === "brewing" && s.day >= s.bigEvent.startsDay) {
     s.bigEvent.phase = "active";
     hints.push(`BIG EVENT BEGINS: ${s.bigEvent.title} — ${s.bigEvent.desc} Make it dramatic and let the player's choices shape how it ends.`);
+    if (s.bigEvent.id === "war") {
+      const there = musterForWar(s, s.bigEvent.location, s.bigEvent.holy);
+      if (there.length) hints.push(`ALREADY AT ${LOCATIONS[s.bigEvent.location].name.toUpperCase()} (placed by the game): ${there.slice(0, 15).join(", ")}${there.length > 15 ? ` and ${there.length - 15} more` : ""}. ${s.bigEvent.holy ? "Everyone still serving the World Government has gathered to defend the Holy Land." : "Every named Marine has answered the recall."}`);
+    }
   } else if (s.bigEvent?.phase === "active" && (s.bigEvent.holy ? holyOver : s.day - s.bigEvent.startsDay >= EVENT_DAYS)) {
     // The GM forgot to close it: the event runs its course without the player.
     warAftermath(s, rng);
@@ -304,7 +308,7 @@ export function rollEvents(state, rng = Math.random) {
   } else if (!s.bigEvent && s.day >= 10 && s.day - num(s.lastBigEventDay) >= 20 && rng() < 0.04) {
     const e = pickWith(BIG_EVENTS.filter((x) => x.when(s)), rng);
     if (e) {
-      s.bigEvent = { id: e.id, title: e.title, desc: e.desc, omen: e.omen, day: s.day, location: s.location, phase: "brewing", startsDay: s.day + 3 + Math.floor(rng() * 4) };
+      s.bigEvent = { id: e.id, title: e.title, desc: e.desc, omen: e.omen, day: s.day, location: e.id === "war" ? marineHQ(s) : s.location, phase: "brewing", startsDay: s.day + 3 + Math.floor(rng() * 4) };
       s.news.push({ day: s.day, text: e.omen });
       hints.push(`OMEN: ${e.omen} Foreshadow it — it begins in a few days.`);
       if (e.id === "war") {

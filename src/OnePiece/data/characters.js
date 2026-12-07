@@ -203,6 +203,8 @@ const C = [
   ["Gin", "Man-Demon", "krieg", "unknown", 12000000, 25, "Loyal to Krieg but moved by Sanji's kindness", "Tonfas"],
   ["Arlong", "the Saw", "arlong", "impeldown", 20000000, 30, "Fish-Man supremacist, extorts humans", "Kiribachi; Shark teeth"],
   ["Hatchan", "Hachi", "arlong", "sabaody", 0, 25, "Happy-go-lucky octopus Fish-Man who now sells takoyaki", "Six Sword Style"],
+  ["Kuroobi", "", "arlong", "impeldown", 0, 22, "Stern, disciplined manta-ray Fish-Man officer of Arlong's", "Fish-Man Karate"],
+  ["Chew", "", "arlong", "impeldown", 0, 20, "Boastful kissing-gourami Fish-Man sniper", "Water Gun: spits water like bullets"],
   ["Nojiko", "", "eastblue", "cocoyasi", 0, 5, "Nami's sister, calm tangerine farmer", ""],
   ["Genzo", "", "eastblue", "cocoyasi", 0, 8, "Pinwheel-hat sheriff who protects Nami", ""],
   ["Bell-mère", "", "eastblue", "deceased", 0, 15, "Nami's tough ex-Marine adoptive mother", ""],

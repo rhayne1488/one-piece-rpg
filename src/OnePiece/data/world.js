@@ -795,7 +795,7 @@ export const CREW_MEMBERS = {
   "Bellamy": ["Bellamy"],
   "Jinbe": ["Jinbe", "Aladine"],
   "Buggy": ["Buggy", "Cabaji", "Mohji"],
-  "Arlong": ["Arlong", "Hatchan"],
+  "Arlong": ["Arlong", "Hatchan", "Kuroobi", "Chew"],
   "Crocodile": ["Crocodile", "Daz Bonez", "Galdino", "Bentham", "Nico Robin", "Zala", "Mr. 5", "Miss Valentine", "Miss Goldenweek"],
   "Donquixote Doflamingo": ["Donquixote Doflamingo", "Diamante", "Pica", "Trebol", "Monet", "Sugar"],
   "Kaido": ["Kaido", "King", "Queen", "Jack", "Who's-Who", "Ulti", "Black Maria", "Sasaki", "Page One"],

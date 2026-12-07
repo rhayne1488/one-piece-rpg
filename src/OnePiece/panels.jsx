@@ -521,6 +521,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
                 <button className="op-mini op-danger" onClick={() => window.confirm(`Disband the ${u.name}? Its members will scatter.`) && setState(dissolveUnit(state, u.id))}>Dissolve</button>
               </div>
               <p className="op-muted"><small>{FLEET_ORDERS.find((o) => o.id === u.order)?.desc}</small></p>
+              {!fleetOfficers(state, u).length && <p className="op-muted"><small>No named officers serve in this unit: they're dead, in your hold, or got away. Only its rank-and-file are left.</small></p>}
               {fleetOfficers(state, u).length > 0 && <>
                 <p className="op-muted"><small>Officers, your subordinates (they fight beside you when they're with you):</small></p>
                 {fleetOfficers(state, u).map((n) => (

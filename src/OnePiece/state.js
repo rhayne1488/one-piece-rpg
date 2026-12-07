@@ -2911,6 +2911,18 @@ export function declareWar(state, holy = false) {
   s.deeds.push({ day: s.day, text: holy ? "Marched on Mary Geoise" : "Declared war on the World Government", kind: "other", targets: [], notoriety: 3, location: s.location });
   return { state: s, summary: `[WAR — resolved by the game] I ${holy ? "march on the Holy Land of Mary Geoise to end the World Government," : "declare war on the World Government"} and call my whole fleet (${s.fleet.map((u) => u.name).join(", ")}: ${ships} ships) to sail on ${where}${allies.length ? `, and my allies answer the call with their crews (${allies.map((a) => `${a.name}'s ${a.crew}`).join(", ")})` : ""}; the battle begins there in about ${s.bigEvent.startsDay - s.day} days. Narrate the declaration and how the world reacts.` };
 }
+// The day a war begins, the Government's people are already there: every free, living named Marine at Marine HQ,
+// or everyone still serving the World Government at the Holy Land. Yours (crew, subordinates, captives, allies)
+// stay with you. Mutates s; returns who mustered, strongest first.
+export function musterForWar(s, loc, holy) {
+  const mine = new Set([s.player.name, ...s.crew.map((m) => m.name), ...subordinates(s), ...captives(s), ...(s.allies || [])]);
+  const who = rosterFor(s.era).filter((c) => (holy ? WG_SIDE.has(c.faction) : c.faction === "marines") && !mine.has(c.name)
+    && !["dead", "dying", "captured", "arrested", "escaped"].includes(s.fates?.[c.name]?.status) && !["deceased", "unborn", "captured"].includes(whereOf(s, c)))
+    .sort((a, b) => b.power - a.power);
+  for (const c of who) { s.whereabouts[c.name] = loc; delete s.enroute[c.name]; }
+  return who.map((c) => c.name);
+}
+
 // One day of the war at sea: the flagship and every unit called to war trade broadsides with the Marine
 // fleet. Ships sink, units lose men (a unit wiped out is gone), the flagship's hull takes the hits.
 export function fleetBattle(state, rng = Math.random) {
