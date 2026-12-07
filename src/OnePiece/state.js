@@ -1512,18 +1512,29 @@ export function winOverCaptive(state, name, rng = Math.random) {
 }
 
 // ── Sea routes. Islands in the same sea are one leg apart; seas only meet at gateways: the Blues reach the Grand
-// Line over Reverse Mountain (to Twin Cape) or across the Calm Belt; the New World is reached by diving from
-// Sabaody to Fish-Man Island or across the Calm Belt.
+// Line over Reverse Mountain (to Twin Cape) or straight across the Calm Belt beside them; the New World is reached
+// by diving from Sabaody to Fish-Man Island. The Red Line splits the chart at Reverse Mountain (x 500) and Mary
+// Geoise (x 0): Paradise, the North and West Blues and the Calm Belt islands lie on one side, the New World and
+// the East and South Blues on the other, and nothing sails around it.
 // A gateway end is an island id or a whole sea.
 const BLUES = ["east", "north", "west", "south"];
 const GATES = [
   ...BLUES.map((sea) => ["reverse", sea]), ["reverse", "twincape"], ["skypiea", "jaya"],
   ["sabaody", "fishman"], ["sabaody", "maryGeoise"], ["fishman", "newworld"],
-  ...[...BLUES, "paradise", "newworld"].map((sea) => ["calmbelt", sea]),
 ];
 const fits = (id, end) => id === end || LOCATIONS[id].sea === end;
+const side = (id) => LOCATIONS[id].x < 500;
+const CALM_SHORES = new Set([...BLUES, "paradise", "newworld"]);
+// A leg across the Calm Belt: a Blue straight to the Grand Line beside it, or to or from a Calm Belt island, on
+// the same side of the Red Line.
+export const crossesCalmBelt = (a, b) => {
+  const [p, q] = [LOCATIONS[a].sea, LOCATIONS[b].sea];
+  if (p === q || side(a) !== side(b)) return false;
+  if (p === "calmbelt" || q === "calmbelt") return CALM_SHORES.has(p === "calmbelt" ? q : p);
+  return (BLUES.includes(p) && ["paradise", "newworld"].includes(q)) || (BLUES.includes(q) && ["paradise", "newworld"].includes(p));
+};
 export const linked = (a, b) => a !== b && ((LOCATIONS[a].sea === LOCATIONS[b].sea && LOCATIONS[a].sea !== "redline")
-  || GATES.some(([x, y]) => (fits(a, x) && fits(b, y)) || (fits(a, y) && fits(b, x))));
+  || GATES.some(([x, y]) => (fits(a, x) && fits(b, y)) || (fits(a, y) && fits(b, x))) || crossesCalmBelt(a, b));
 // One leg's days: chart distance (the chart wraps east-west around the Red Line); entering or leaving the New World
 // or the Calm Belt adds days.
 export function legDays(from, to) {
@@ -1531,7 +1542,7 @@ export function legDays(from, to) {
   const b = LOCATIONS[to];
   const dx = Math.abs(a.x - b.x);
   const redLine = (a.sea === "newworld") !== (b.sea === "newworld") ? 4 : 0;
-  const calm = a.sea !== b.sea && [a.sea, b.sea].includes("calmbelt") ? 6 : 0; // windless: you row past the Sea Kings
+  const calm = crossesCalmBelt(from, to) ? 6 : 0; // windless: you row past the Sea Kings
   return Math.max(1, Math.ceil(Math.hypot(Math.min(dx, 1000 - dx), a.y - b.y) / 70)) + redLine + calm;
 }
 // Canon routes only the Government's ships may use (Marines and Cipher Pol): [a, b, days, how].
@@ -1618,7 +1629,7 @@ export function routeWarnings(s, to) {
   const legs = way.slice(1).map((b, i) => [way[i], b]);
   const out = [];
   if (legs.some(([a, b]) => !sailLeg(s, a, b).ok)) out.push("Needs a Bubble Coating (only at Sabaody) to sail to or from Fish-Man Island");
-  if (way.some((id) => LOCATIONS[id].sea === "calmbelt") && !hasKeel(s)) out.push("Calm Belt: Sea Kings hunt ships with no Seastone Keel");
+  if (legs.some(([a, b]) => crossesCalmBelt(a, b)) && !hasKeel(s)) out.push("Calm Belt: Sea Kings hunt ships with no Seastone Keel");
   if (!hasLogPose(s) && legs.some(([a, b]) => GRAND_LINE.has(LOCATIONS[a].sea) && GRAND_LINE.has(LOCATIONS[b].sea))) out.push("No Log Pose: Grand Line voyages take twice as long");
   return out;
 }

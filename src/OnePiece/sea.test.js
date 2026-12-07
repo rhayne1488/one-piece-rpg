@@ -52,7 +52,7 @@ test("Knock Up Stream can throw you back to Jaya; the dive can meet a Kraken; no
   assert.equal(applyVoyage(deep, "sabaody", () => [0.1, 0.9, 0.5][k++]).pendingCombat?.name, "Kraken");
   const calm = { ...withUp(s, "seastone"), location: "amazonlily" };
   k = 0;
-  const v = applyVoyage(calm, "shells", () => [0.01, 0.1, 0.0, 0.5][k++]); // would be a storm anywhere else
+  const v = applyVoyage(calm, "sabaody", () => [0.01, 0.1, 0.0, 0.5][k++]); // would be a storm anywhere else
   assert.ok(!/storm/.test(v.log.at(-1)?.text || ""));
 });
 

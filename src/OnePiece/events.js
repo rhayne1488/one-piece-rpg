@@ -3,7 +3,7 @@
 // tests); the AI only narrates. Pure JS.
 import { FRUIT_MOTIVES, LOCATIONS, MISSIONS, PLACES, RANDOM_FRUITS, ROAD_PONEGLYPHS, WG_MEMBERS, seaFoes } from "./data/world.js";
 import { fruitTier } from "./data/fruitPassives.js";
-import { applyResult, crewDynamics, lovers, TENDENCIES, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders } from "./state.js";
+import { crossesCalmBelt, applyResult, crewDynamics, lovers, TENDENCIES, canonName, fruitId, clamp, hasPoneglyphReader, controlOf, difficultyOf, isWarlord, powerOf, runEmperorWeek, emperorDue, crownEmperor, runFleetWeek, warlordOfferDue, ROAD_LOCS, findCharacter, rosterFor, fameOf, gainXp, isWorldGov, newMap, num, tidyFruits, pursuitEvent, whereOf, wgTruce, worldTickDue, captives, hasKeel, regionOf, roamWeek, sendOnTheWay, claimFruit, raiseBounty, territories, takeGovernment, runOrders } from "./state.js";
 
 export const ARC_STAGES = ["Setup", "Rising Tension", "Climax", "Resolution"];
 const MAX_RUMORS = 3;
@@ -444,7 +444,7 @@ export function applyVoyage(state, from, rng = Math.random) {
   const a = LOCATIONS[from];
   const b = LOCATIONS[state.location];
   if (!a || !b || from === state.location) return state;
-  const calm = [a.sea, b.sea].includes("calmbelt");
+  const calm = crossesCalmBelt(from, state.location);
   // Sea Kings nest in the Calm Belt and sense any hull without a seastone keel (every Government ship has one).
   const keel = hasKeel(state);
   const crossing = calm || (a.sea === "newworld") !== (b.sea === "newworld");
