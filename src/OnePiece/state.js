@@ -1445,6 +1445,20 @@ export function assignPersuader(state, captive, by) {
   return s;
 }
 
+const newCrewRecord = (s, name) => ({ name, joined: s.day, role: "Crewmate", morale: 70, loyalty: Math.min(60, loyaltyRule(name, s.era).cap), story: "untold", bonded: false, bounty: Math.min(findCharacter(name, s.era)?.bounty || 0, crewBountyCap(s)), ...crewStats(s, name) });
+// A subordinate (an officer of a crew in your fleet) already answers to you: on your word they join your crew
+// itself, no roll. Someone elsewhere sails over to meet you. A unit they led passes on as usual.
+export function promoteToCrew(state, name) {
+  if (!subordinates(state).includes(name)) return { state, summary: "" };
+  const s = structuredClone(state);
+  const unit = subordinateOf(s, name)?.name || "fleet";
+  const c = findCharacter(name, s.era), from = c && whereOf(s, c);
+  s.crew.push(newCrewRecord(s, name));
+  s.whereabouts[name] = s.location;
+  const far = from && from !== s.location && LOCATIONS[from] ? ` They were at ${LOCATIONS[from].name.split(" (")[0]} and sail over to join me.` : "";
+  return { state: s, summary: `[CREW — resolved by the game] I bring ${name} of the ${unit} into my own crew; they're a crewmate now, not just a subordinate.${far} Narrate it in their voice.` };
+}
+
 export const recruitWait = (state, name) => Math.max(0, (state.recruitTries[name] ?? -99) + RECRUIT_COOLDOWN - state.day);
 
 // Rolls the recruit. Success: they leave their old crew for yours (and that crew resents it).
@@ -1465,7 +1479,7 @@ export function attemptRecruit(state, name, rng = Math.random) {
   }
   if (!s.crew.some((m) => m.name === name)) {
     absorbCrew(s, name);
-    s.crew.push({ name, joined: s.day, role: "Crewmate", morale: 70, loyalty: Math.min(60, loyaltyRule(name, s.era).cap), story: "untold", bonded: false, bounty: Math.min(c?.bounty || 0, crewBountyCap(s)), ...crewStats(s, name) });
+    s.crew.push(newCrewRecord(s, name));
   }
   s.whereabouts[name] = s.location;
   if (from) {

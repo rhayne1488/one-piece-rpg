@@ -3302,3 +3302,17 @@ test("a taken crew whose leader dies passes to its strongest living officer", as
   assert.equal(u.leader, "Monet", "the dead don't lead");
   assert.equal(setFleetUnit({ ...t, fleet: [u] }, u.id, { leader: "Monet" }).fleet[0].leader, "Monet", "an officer can be picked to lead");
 });
+
+test("a subordinate joins your crew on your word", async () => {
+  const { takeCrew, fleetOfficers, promoteToCrew, subordinates } = await import("./state.js");
+  const s = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", era: "timeskip" }));
+  s.crew = []; s.location = "dressrosa";
+  s.fates["Donquixote Doflamingo"] = { status: "knocked out", day: s.day };
+  takeCrew(s, "Donquixote Doflamingo");
+  assert.ok(subordinates(s).includes("Monet"));
+  const r = promoteToCrew(s, "Monet");
+  assert.ok(r.state.crew.some((m) => m.name === "Monet"), "a crewmate now");
+  assert.ok(!fleetOfficers(r.state, r.state.fleet[0]).includes("Monet"), "no longer just an officer");
+  assert.match(r.summary, /Punk Hazard/, "she sails over from where she was");
+  assert.equal(promoteToCrew(s, "Kaido").state, s, "only your subordinates");
+});
