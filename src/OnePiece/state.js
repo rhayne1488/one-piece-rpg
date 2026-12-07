@@ -1409,13 +1409,24 @@ const BOND_PULL = { nakama: 25, "sworn brother/sister": 25, friend: 15, romance:
 export const RECRUIT_COOLDOWN = 5;
 
 // 0-95%: relationship + bond + fame, minus crew cohesion and how much stronger they are than you.
+// How much a Government officer's word carries, 0 to 1: their rank, strength (power 40→80) or name
+// (Rising rookie→Legend), whichever is greatest. Nobody else has any.
+export const govAuthority = (s) => (isWorldGov(s)
+  ? Math.max(seniority(s), clamp((powerOf(s.player) - 40) / 40, 0, 1), clamp((fameOf(s).score - 45) / 65, 0, 1)) : 0);
+// With full weight behind it (3/4 or more), a fellow Government member no stronger than you is simply reassigned
+// to your unit; the Celestial Dragons and their Knights answer to no officer.
+export const canCommandeer = (s, c) => !!c && govAuthority(s) >= 0.75 && WG_SIDE.has(c.faction) && !["celestial", "knights"].includes(c.faction)
+  && c.power <= powerOf(s.player) + 10;
 export function recruitChance(state, name) {
   const c = findCharacter(name, state.era);
   if (c && (c.loc === "deceased" || c.age === "child")) return 0;
+  if (canCommandeer(state, c)) return 100;
+  // Authority helps most with your own side; pirates and outlaws still weigh a Marine's offer warily.
+  const clout = Math.round(govAuthority(state) * (c && WG_SIDE.has(c.faction) ? 60 : 30));
   const rel = state.relations[name] || { attitude: 0, bond: "" };
   const cohesion = c ? COHESION[c.faction] ?? 30 : 0;
   const gap = c ? Math.max(0, c.power - powerOf(state.player)) : 0;
-  const base = Math.round(20 + rel.attitude * 0.6 + (BOND_PULL[rel.bond] || 0) + fameOf(state).score / 4 - cohesion - gap + difficultyOf(state).odds + statMod(state.player.stats.charisma) * 5);
+  const base = Math.round(20 + rel.attitude * 0.6 + (BOND_PULL[rel.bond] || 0) + fameOf(state).score / 4 - cohesion - gap + difficultyOf(state).odds + statMod(state.player.stats.charisma) * 5) + clout;
   return clamp(Math.max(0, base) + (persuasion(state, name)?.bonus || 0), 0, 95); // a crewmate's talks add on top, even for the most hostile
 }
 
@@ -1442,7 +1453,8 @@ export function attemptRecruit(state, name, rng = Math.random) {
   if (recruitWait(state, name) > 0) return { state, outcome: "wait", chance };
   const s = structuredClone(state);
   const c = findCharacter(name, s.era);
-  const from = c && !["independent", "eastblue"].includes(c.faction) ? c.faction : null;
+  // A Government member moved to a Government officer's unit is a transfer, not a defection.
+  const from = c && !["independent", "eastblue"].includes(c.faction) && !(isWorldGov(s) && WG_SIDE.has(c.faction)) ? c.faction : null;
   const roll = Math.floor(rng() * 100);
   s.recruitTries[name] = s.day;
   if (roll >= chance) {

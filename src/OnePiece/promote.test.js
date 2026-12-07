@@ -46,3 +46,23 @@ test("joining a pirate crew: bottom rung, its captain, good terms, orders with p
   assert.ok(t.allegiance.merit >= 20 + o.merit && t.player.berries > cash, "merit and a share of the plunder");
   assert.notEqual(t.allegiance.rank, "Apprentice", "promoted by merit");
 });
+
+test("a senior, strong or famous Government officer recruits more easily, and reassigns their own", async () => {
+  const { recruitChance, attemptRecruit } = await import("./state.js");
+  const base = marine("Seaman Recruit", 0);
+  base.era = "present"; base.player.level = 1;
+  const va = structuredClone(base);
+  va.allegiance.rank = "Vice Admiral";
+  const pirate = "Alvida", ally = "Helmeppo";
+  assert.ok(recruitChance(va, pirate) > recruitChance(base, pirate), "rank helps with pirates too");
+  assert.ok(recruitChance(base, ally) < 100);
+  assert.equal(recruitChance(va, ally), 100, "a Vice Admiral simply has him reassigned");
+  const r = attemptRecruit(va, ally, () => 0.99);
+  assert.equal(r.outcome, "joined");
+  assert.equal(r.from, null, "a transfer, not a defection");
+  assert.equal(r.state.factions.marines ?? 0, va.factions.marines ?? 0);
+  const pirateSide = structuredClone(va);
+  pirateSide.allegiance = { faction: "own", rank: "Captain", captain: "", merit: 0 };
+  assert.ok(recruitChance(pirateSide, ally) < 100, "only on the Government's side");
+  assert.ok(recruitChance(va, "Koby") < 100, "not someone far stronger than you");
+});
