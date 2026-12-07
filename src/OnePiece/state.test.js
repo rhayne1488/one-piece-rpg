@@ -3181,6 +3181,8 @@ test("prisoners handed to the Marines go to Impel Down and stay there; freed one
   t = applyResult(t, { narration: "x", captives_arrested: ["King"], character_moves: [{ name: "Queen", location: "wano" }] }, "Take King to the Marine base.");
   assert.equal(t.fates.King.status, "arrested", "the story can send them too");
   assert.equal(whereOf(t, findCharacter("Queen", t.era)), "impeldown", "the jailed don't wander off");
+  t = applyResult(t, { narration: "x", captives_arrested: ["Charlotte Cracker"] }, "I chain Charlotte Cracker in the brig and question him.");
+  assert.ok(captives(t).includes("Charlotte Cracker"), "naming a captive isn't handing them over");
   t = applyResult(t, { narration: "x" }, "I set Jack free.");
   assert.equal(t.fates.Jack.status, "released");
   assert.deepEqual(captives(t), ["Charlotte Cracker"]);

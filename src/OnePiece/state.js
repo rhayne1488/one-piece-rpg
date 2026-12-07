@@ -786,11 +786,15 @@ export function applyResult(state, result, actionText) {
   const toMarines = (n) => { if (!handOverIn(s, n)) jail(s, n); };
   const named = new Set(castIn(said, rosterFor(s.era)));
   const mayLeave = (n) => captives(s).includes(n) && !held.includes(n) && (named.has(n) || said.includes(n));
-  for (const raw of strList(result.captives_arrested)) { const n = canonName(raw, s.era); if (mayLeave(n)) toMarines(n); }
+  // Naming a captive isn't handing them over ("I capture Queen", "I question Queen"): only a sentence that names
+  // them and gives them up sends them to Impel Down.
+  const sentences = said.split(/(?<=[.!?\n])/);
+  const handsOver = (n) => sentences.some((l) => l.includes(n) && /\b(hand|turn|deliver|send|transfer|give)|impel down|\bto (the )?(marines?|navy|(world )?government)\b/i.test(l));
+  for (const raw of strList(result.captives_arrested)) { const n = canonName(raw, s.era); if (mayLeave(n) && handsOver(n)) toMarines(n); }
   for (const raw of strList(result.captives_released)) { const n = canonName(raw, s.era); if (mayLeave(n)) release(s, n); }
   // A plain order in the player's words still takes if the GM forgets to list it: a sentence that starts
   // "I ransom / free / release / let … go" or "I hand / turn / deliver …" and names the captive.
-  for (const line of said.split(/(?<=[.!?\n])/)) {
+  for (const line of sentences) {
     const free = /^\s*I (ransom|release|free|set\b.*\bfree|let\b.*\bgo\b)/i.test(line), give = /^\s*I (hand|turn|deliver|send)\b/i.test(line);
     if (free || give) for (const n of captives(s)) if (mayLeave(n) && line.includes(n)) { if (give) toMarines(n); else release(s, n); }
   }
