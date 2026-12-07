@@ -8,7 +8,7 @@ import { JollyRoger, PixelSprite, PortraitArt, WikiPhoto, composeKit, sceneColor
 import { FATES, MOVES, armamentCoat, conquerorCoat, beatenIn, cantKill, combatRound, decideFate, fateChance, fruitKey, EFFECTS, fruitPassive, intentText, knownTechniques, transformations } from "./combat.js";
 import { FRUIT_PASSIVES, fruitTier } from "./data/fruitPassives.js";
 import { FLAG_PARTS, FLAG_COLORS, SKULLS, TINTED_HATS } from "./data/flags.js";
-import { HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, crewDynamics, hasKeel, renameShip, handOver, canHandOver, handOverMerit, chaDiscount } from "./state.js";
+import { takesOrders, isPirateMember, PLUNDER_PER_MERIT, HAKI_KEYS, MAX_LEVEL, RULE_STYLES, releaseIsland, ruleOf, setRule, territories, tributeOf, assignRole, bodyDailyXp, dangerXp, trainingCeiling, buyItem, daysToTrial, dissolveUnit, hakiCap, hakiDailyXp, setFleetUnit, canDeclareWar, canAssaultHolyLand, declareWar, marineHQ, fleetOfficers, alliedCrews, hierarchyOf, rankable, addRank, renameRank, renameCrew, crewRoles, autoHierarchy, AUTO_RANK, memberPower, setFlag, crewFlag, crewStates, removeRank, moveRank, assignRank, MAX_RANKS, trainAllCrew, trainBody, trainHakiDays, xpToNext, trainingBand, buyShip, buyUpgrade, canShop, completeQuest, crewTrainBlock, findCharacter, atWarWithWG, dispatchMission, leaveSide, isAway, missionOf, isEmperor, makePeace, peaceWait, captives, executeCaptive, executeSubordinate, userFruit, isPlainFruit, freeCaptive, winOverCaptive, recruitChance, ransomCaptive, ransomFor, hasPoneglyphReader, canClaimPoneglyph, claimPoneglyph, twoYearTraining, markAlive, revivable, revive, REVIVERS, takeOverable, takeOverLabel, takeOverSummary, intimidateCrew, canAskFavor, favorWait, askVaultFruit, nextPromotion, fruitOnSale, startFruitAuction, bidFruit, leaveFruitAuction, itemDef, gearDef, giveGear, takeGear, honeWeapon, honeCost, MAX_HONE, trainUntil, setCrewStyle, trainCrew, isWorldGov, loyaltyRule, powerOf, repairCost, repairShip, onlyAlive, sailOrder, whereOf, setCourse, persuasion, assignPersuader, crewDynamics, hasKeel, renameShip, handOver, canHandOver, handOverMerit, chaDiscount } from "./state.js";
 
 export const berries = (n) => `฿${Number(n || 0).toLocaleString()}`;
 
@@ -343,7 +343,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
   const tryBuy = (fn) => { try { setState(fn(state)); setMsg(""); } catch (e) { setMsg(e.message); } };
   const ladder = RANKS[a.faction] || (FACTIONS[a.faction] ? RANKS.pirate : null);
 
-  const SECS = [["crew", `Crew (${state.crew.length})`], ...(state.fleet?.length ? [["fleet", `Fleet (${state.fleet.length})`]] : []), ...(isEmperor(state) ? [["hierarchy", "Hierarchy"]] : []), ...(state.allies.length ? [["allies", `Allies (${state.allies.length})`]] : []), ["ship", "Ship"], ["market", "Market"], ["standing", "Standing"], ...(isWorldGov(state) ? [["orders", `Orders (${state.orders?.length || 0})`]] : []), ...(captives(state).length ? [["captives", `Captives (${captives(state).length})`]] : []), ...(crewStates(state).length ? [["rivals", "Rival Crews"]] : [])];
+  const SECS = [["crew", `Crew (${state.crew.length})`], ...(state.fleet?.length ? [["fleet", `Fleet (${state.fleet.length})`]] : []), ...(isEmperor(state) ? [["hierarchy", "Hierarchy"]] : []), ...(state.allies.length ? [["allies", `Allies (${state.allies.length})`]] : []), ["ship", "Ship"], ["market", "Market"], ["standing", "Standing"], ...(takesOrders(state) ? [["orders", `Orders (${state.orders?.length || 0})`]] : []), ...(captives(state).length ? [["captives", `Captives (${captives(state).length})`]] : []), ...(crewStates(state).length ? [["rivals", "Rival Crews"]] : [])];
   return (
     <>
       <div className="op-tabs op-subtabs" role="tablist">
@@ -352,11 +352,13 @@ export function CrewShip({ state, setState, act, busy, people }) {
       {sec === "hierarchy" && isEmperor(state) && <Hierarchy state={state} setState={setState} />}
       {sec === "allies" && <Allies state={state} />}
       {sec === "rivals" && <RivalCrews state={state} setState={setState} act={act} busy={busy} />}
-      {sec === "orders" && isWorldGov(state) && <>
-        <p className="op-muted"><small>Orders from your superiors. The game checks them: capture the target (hand them over from Captives) or reach the island in time for merit; miss the deadline and you lose half of it.</small></p>
+      {sec === "orders" && takesOrders(state) && <>
+        <p className="op-muted"><small>{isWorldGov(state)
+          ? "Orders from your superiors. The game checks them: capture the target (hand them over from Captives) or reach the island in time for merit; miss the deadline and you lose half of it."
+          : "Orders from your captain. The game checks them: take the target down (beaten, captured or dead) or reach the island in time for merit and a share of the plunder; enough merit and you're promoted. Miss the deadline and you lose half the merit."}</small></p>
         {(state.orders || []).map((o) => (
           <div key={o.id} className="op-card">
-            <div className="op-row-between"><b><Sym name={o.kind === "capture" ? "chain" : "anchor"} /> {o.text}</b><span className="op-muted op-num">+{o.merit} merit</span></div>
+            <div className="op-row-between"><b><Sym name={o.kind === "capture" ? "chain" : o.kind === "defeat" ? "swords" : "anchor"} /> {o.text}</b><span className="op-muted op-num">+{o.merit} merit{!isWorldGov(state) && ` · ฿${(o.merit * PLUNDER_PER_MERIT).toLocaleString()}`}</span></div>
             <small className="op-muted op-num">From {o.from} · {Math.max(0, o.until - state.day)} days left</small>
           </div>
         ))}
@@ -399,7 +401,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
         <b>{a.faction === "own" ? `Captain of ${state.crewName || "your own crew"}` : a.faction === "independent" ? "No flag" : FACTIONS[a.faction]?.name}</b>
         {a.rank && <span className="op-muted"> · {a.rank}</span>}
         {a.captain && <p className="op-muted">Serving under {a.captain}</p>}
-        {(isWorldGov(state) || a.faction === "revolutionary") && <p className="op-muted op-num">Merit {a.merit}{nextPromotion(state) && <small> · promoted to {nextPromotion(state).rank} at {nextPromotion(state).merit}</small>}</p>}
+        {(isWorldGov(state) || isPirateMember(state) || a.faction === "revolutionary") && <p className="op-muted op-num">Merit {a.merit}{nextPromotion(state) && <small> · promoted to {nextPromotion(state).rank} at {nextPromotion(state).merit}</small>}</p>}
         {canAskFavor(state) && (
           <div className="op-row op-wrap">
             <small className="op-muted">{favorWait(state) ? `You can ask for another fruit in ${favorWait(state)} days.` : "Ask the Government for a Devil Fruit from its vault:"}</small>

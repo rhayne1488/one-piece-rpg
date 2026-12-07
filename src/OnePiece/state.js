@@ -736,7 +736,7 @@ export function applyResult(state, result, actionText) {
     const signUp = isWarlord(s) && WG_SIDE.has(next);
     if (next && next !== s.allegiance.faction && !signUp) switchSide(s, next, al.betrayal === true);
     if (str(al.rank, 40) && !signUp) s.allegiance.rank = str(al.rank, 40);
-    if (typeof al.captain === "string") s.allegiance.captain = str(al.captain, 60);
+    if (str(al.captain, 60)) s.allegiance.captain = canonName(str(al.captain, 60), s.era);
   }
   s.allegiance.merit = Math.max(0, s.allegiance.merit + clamp(Math.round(num(result.merit_change)), -200, 200));
   const promoted = promoteByMerit(s);
@@ -1090,6 +1090,14 @@ export function ransomCaptive(state, name) {
 export function freeCaptive(state, name) { const s = structuredClone(state); release(s, name); return s; }
 
 export const isWorldGov = (state) => WG_SIDE.has(state.allegiance.faction);
+// Serving in someone else's pirate crew (an Emperor's crew or the Cross Guild counts).
+export const isPirateMember = (s) => s.allegiance.faction !== "own" && /Pirate|Emperor/.test(FACTIONS[s.allegiance.faction]?.type || "");
+export const ladderOf = (s) => RANKS[s.allegiance.faction] || (isPirateMember(s) ? RANKS.pirate : []);
+// Sides that hand out orders: the Government, and the captain of a crew you serve in.
+export const takesOrders = (s) => isWorldGov(s) || isPirateMember(s);
+// Who leads a group in this era: its strongest living member.
+export const leaderOf = (s, faction) => rosterFor(s.era).filter((c) => c.faction === faction && s.fates?.[c.name]?.status !== "dead" && s.whereabouts?.[c.name] !== "deceased")
+  .sort((a, b) => b.power - a.power)[0]?.name || "";
 
 // Who rules an island now: story changes override the canon map. null = nobody.
 export const baseControl = (era, loc) => (loc in (ERA_CONTROL[era] || {}) ? ERA_CONTROL[era][loc] : CONTROL[loc] ?? null);
@@ -1673,8 +1681,9 @@ export function claimFruit(s, rumor) {
 const SEAT_RANKS = new Set(["Admiral", "Fleet Admiral", "Commander-in-Chief"]);
 export const meritFor = (i) => 25 * i * (i + 1) / 2;
 export function nextPromotion(s) {
-  if (!isWorldGov(s)) return null;
-  const ladder = RANKS[s.allegiance.faction] || [];
+  if (!takesOrders(s)) return null; // revolutionaries and others rise through the story
+  const ladder = ladderOf(s);
+  if (s.allegiance.rank && !ladder.includes(s.allegiance.rank)) return null; // a title the story gave, off the ladder
   const i = ladder.indexOf(s.allegiance.rank) + 1;
   return i < ladder.length && !SEAT_RANKS.has(ladder[i]) ? { rank: ladder[i], merit: meritFor(i) } : null;
 }
@@ -3114,6 +3123,10 @@ export function switchSide(s, next, betrayal = false) {
   }
   const wasWG = isWorldGov(s);
   s.allegiance = { faction: next, rank: next === "own" ? "Captain" : "", captain: "", merit: 0 };
+  // A newcomer starts on the bottom rung, under the crew's captain, and whoever took them in is on good terms with them.
+  if (next !== "own") s.allegiance.rank = ladderOf(s)[0] || "";
+  if (isPirateMember(s)) s.allegiance.captain = leaderOf(s, next);
+  if (FACTIONS[next] && next !== "independent") s.factions[next] = Math.max(s.factions[next] || 0, 50);
   // Out of the Government's service: everything you did in it is now on a wanted poster.
   if (wasWG && !isWorldGov(s) && s.hiddenBounty > 0) {
     const added = raiseBounty(s, s.hiddenBounty, `Record from your ${FACTIONS[prev]?.name || "Government"} career made public`);
@@ -3440,14 +3453,15 @@ function handOverIn(s, name) {
 }
 
 const ORDER_GAP = 5;
+export const PLUNDER_PER_MERIT = 500000;
 // How senior you are on your ladder, 0 (recruit) to 1 (the top).
-const seniority = (s) => { const l = RANKS[s.allegiance.faction] || []; return l.length > 1 ? Math.max(0, l.indexOf(s.allegiance.rank)) / (l.length - 1) : 0; };
+const seniority = (s) => { const l = ladderOf(s); return l.length > 1 ? Math.max(0, l.indexOf(s.allegiance.rank)) / (l.length - 1) : 0; };
 // Pirates worth chasing: alive, free, not yours, not a Warlord (legal pirates), not far beyond you, and worth
 // your rank: recruits chase small fry, Vice Admirals and Admirals go after the Emperors' crews.
 function wantedPirates(s) {
   const me = powerOf(s.player), mine = new Set([...s.crew.map((m) => m.name), ...subordinates(s), ...allAllies(s)]);
   const lo = Math.round(seniority(s) * 70), hi = Math.max(me + 10, lo + 20);
-  const prey = rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.bounty > 0 && c.power >= lo && c.power <= hi && !mine.has(c.name)
+  const prey = rosterFor(s.era).filter((c) => /Pirates/.test(FACTIONS[c.faction]?.type || "") && c.faction !== s.allegiance.faction && c.bounty > 0 && c.power >= lo && c.power <= hi && !mine.has(c.name)
     && !s.seats.warlord.includes(c.name) && !s.fates?.[c.name] && LOCATIONS[whereOf(s, c)] && whereOf(s, c) !== "impeldown"); // jailed pirates are already caught
   const emperors = new Set(s.seats.emperor.map((n) => findCharacter(n, s.era)?.faction).filter(Boolean));
   const big = prey.filter((c) => emperors.has(c.faction));
@@ -3470,12 +3484,15 @@ const calledBack = (lines, ignored = []) => (lines.length ? ` Then I was called 
 // Issues a new order now and then (Government side only), settles done and missed ones. Returns lines for the GM. Mutates s.
 export function runOrders(s, rng = Math.random) {
   s.orders ||= [];
-  if (!isWorldGov(s)) { s.orders = []; return []; }
+  if (!takesOrders(s)) { s.orders = []; return []; }
   const lines = [];
   for (const o of s.orders) {
     const fate = s.fates?.[o.target]?.status;
-    o.ok = o.done = o.kind === "patrol" ? s.location === o.loc : ["arrested", "captured"].includes(fate) || captives(s).includes(o.target);
-    if (o.done) { s.allegiance.merit += o.merit; lines.push(`ORDERS COMPLETED: ${o.text} (+${o.merit} merit, applied by the game). A superior acknowledges it.`); }
+    o.ok = o.done = o.kind === "patrol" ? s.location === o.loc
+      : (o.kind === "defeat" ? ["dead", "knocked out", "arrested", "captured"] : ["arrested", "captured"]).includes(fate) || captives(s).includes(o.target);
+    // A pirate's pay is a share of the plunder.
+    const share = o.done && !isWorldGov(s) ? o.merit * PLUNDER_PER_MERIT : 0;
+    if (o.done) { s.allegiance.merit += o.merit; s.player.berries += share; lines.push(`ORDERS COMPLETED: ${o.text} (+${o.merit} merit${share ? `, ฿${share.toLocaleString()} share of the plunder` : ""}, applied by the game). ${share ? "The captain" : "A superior"} acknowledges it.`); }
     else if (s.day > o.until || fate === "dead") {
       const loss = Math.round(o.merit / 2);
       s.allegiance.merit = Math.max(0, s.allegiance.merit - loss);
@@ -3490,18 +3507,20 @@ export function runOrders(s, rng = Math.random) {
   if (!s.orders.length && s.day - (s.lastOrder ?? -999) >= ORDER_GAP && rng() < 0.5) {
     const prey = wantedPirates(s);
     const near = Object.keys(LOCATIONS).filter((l) => l !== s.location && regionOf(l) === regionOf(s.location));
-    const from = s.allegiance.captain || "Marine HQ";
+    const wg = isWorldGov(s), from = s.allegiance.captain || (wg ? "Marine HQ" : "your captain");
     let o = null;
     if (prey.length && rng() < 0.6) {
       const c = prey[Math.floor(rng() * prey.length)], loc = whereOf(s, c);
-      o = { kind: "capture", target: c.name, loc, merit: Math.round(10 + c.power / 2), text: `Capture ${c.name} (last seen at ${LOCATIONS[loc].name.split(" (")[0]}) and hand them over` };
+      const at = LOCATIONS[loc].name.split(" (")[0];
+      o = wg ? { kind: "capture", target: c.name, loc, merit: Math.round(10 + c.power / 2), text: `Capture ${c.name} (last seen at ${at}) and hand them over` }
+        : { kind: "defeat", target: c.name, loc, merit: Math.round(10 + c.power / 2), text: `Take down ${c.name} of the ${FACTIONS[c.faction]?.name || "rival crew"} (last seen at ${at})` };
     } else if (near.length && seniority(s) < 0.5) { // senior officers aren't sent on patrols
       const loc = near[Math.floor(rng() * near.length)];
-      o = { kind: "patrol", target: "", loc, merit: 8, text: `Patrol ${LOCATIONS[loc].name.split(" (")[0]}` };
+      o = { kind: "patrol", target: "", loc, merit: 8, text: `${wg ? "Patrol" : "Scout out"} ${LOCATIONS[loc].name.split(" (")[0]}` };
     }
     if (o) {
       // The deadline counts the sailing time there, plus time to do the job.
-      Object.assign(o, { id: `${o.kind}-${s.day}`, from, issued: s.day, until: s.day + travelDays(s.location, o.loc, s) + (o.kind === "capture" ? 14 : 7) });
+      Object.assign(o, { id: `${o.kind}-${s.day}`, from, issued: s.day, until: s.day + travelDays(s.location, o.loc, s) + (o.kind === "patrol" ? 7 : 14) });
       s.orders.push(o);
       s.lastOrder = s.day;
       lines.push(`NEW ORDERS from ${from}: ${o.text}, within ${o.until - s.day} days. Have a superior deliver them by Den Den Mushi or in person.`);
