@@ -22,7 +22,7 @@ import { earnFeats, endingOf, featName, lockedBackground, perksFor, readHall, re
 import {
   STAT_KEYS, activeSlotId, autoCheckpoint, canPurgeDragons, purgeDragons, computeStats, controlOf, deleteSlot, eatFruit, factionFame, fameOf, findCanonFruit, findCharacter, fruitSummary, importSave,
   rollStats, spendStatPoint, statMod, xpToNext, FRUIT_BOOK, fruitId, hasFruit, route, travelDays, vivreCard, onlyAlive, routeWarnings, voyagePath, sailOrder, sailLeg, legDays, setCourse,
-  answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
+  restAndHeal, restDays, answerWarlordOffer, attemptRecruit, canIntimidate, canForceSubmission, forceSubmission, intimidateCrew, captives, isCrew, callForHelp, callWait, contacts, isWorldGov, isAway, crewOf, dyingList, doctorsFor, saveDying, ignoreDying, endDying, fleetBattle, warShips, holyGuard, subordinateOf, subordinates, lovers, TENDENCIES, alliedCrews, allAllies, userFruit, isPlainFruit, takeOverLabel, takeOverSummary, canCoupDeBurst, coupDeBurst, arenaOpen, arenaWait, enterArena, mapIsland, digTreasure, davyBackFight, itemDef, gearDef, giveGear, honeWeapon, honeCost, MAX_HONE, auctionFruit, fruitPrice, canRaidVault, raidVault, vaultChance, vaultWait, useItem as consumeItem, equipItem, unequipItem, sellItem, dropItem, sellPrice, canShop, titlesOf, islandsFor, hardStartPoints, dangerXp, listSlots, recruitChance, recruitSummary, recruitWait, rosterFor, loadSlot, newGame, powerOf, randomCharacter, whereOf, writeSlot, VOWS, inheritWill,
 } from "./state.js";
 import { ApiProviderSelector, ProviderSettingsPanel } from "../ai/ProviderSettings.jsx";
 import {
@@ -1240,6 +1240,11 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
         <div className="op-bar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={p.maxHp} aria-valuenow={p.hp}>
           <div style={{ width: `${(p.hp / p.maxHp) * 100}%` }} /><span>HP {p.hp}/{p.maxHp}</span>
         </div>
+        {p.hp > 0 && p.hp < p.maxHp && (
+          <button className="op-num" style={{ minHeight: 44 }} disabled={busy || !!state.combat || !!state.pendingCombat} onClick={() => stage("Rest and heal", (s) => restAndHeal(s))}>
+            Rest &amp; Heal (~{restDays(state)} day{restDays(state) === 1 ? "" : "s"})
+          </button>
+        )}
         <div className="op-bar op-bar-xp" role="meter" aria-label="Experience" aria-valuemin={0} aria-valuemax={xpToNext(p.level)} aria-valuenow={p.xp}>
           <div style={{ width: `${p.level >= 20 ? 100 : (p.xp / xpToNext(p.level)) * 100}%` }} /><span>{p.level >= 20 ? "MAX LEVEL" : `XP ${p.xp}/${xpToNext(p.level)}`}</span>
         </div>

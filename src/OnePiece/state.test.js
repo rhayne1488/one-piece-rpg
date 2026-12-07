@@ -3269,3 +3269,16 @@ test("places on an island: a head-to button sets where you are; landing elsewher
   assert.equal(applyResult(t, { spot: "Not a place" }, "").spot, "Mt. Colubo");
   assert.equal(applyResult({ ...t, location: "shells" }, {}, "").spot, "Mt. Colubo", "same island keeps it");
 });
+
+test("rest and heal: the game heals day by day, faster with a doctor", async () => {
+  const { restAndHeal, restDays } = await import("./state.js");
+  const s = migrate(newGame({ ...randomCharacter(), style: "fighter", affiliation: "Pirate", race: "human" }));
+  s.player.hp = 10; s.crew = [];
+  const days = restDays(s);
+  const r = restAndHeal(s);
+  assert.equal(r.state.player.hp, s.player.maxHp, "fully healed");
+  assert.equal(r.state.day, s.day + days, "the days pass");
+  const doc = applyResult(s, { narration: "x", crew_join: [{ name: "Tony Tony Chopper" }] }, "a");
+  doc.player.hp = 10;
+  assert.ok(restDays(doc) < days, "a doctor aboard heals faster");
+});

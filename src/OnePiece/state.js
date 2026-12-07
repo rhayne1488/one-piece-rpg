@@ -2993,6 +2993,24 @@ export function trainBody(state, days) {
   return { state: s, summary: `[BODY TRAINING — resolved by the game] I trained my body for ${d} days: +${xp} XP${levels ? `; I reached level ${s.player.level} (from ${before})` : ""}${d < n && !duty.length ? `; after that nobody around here could push me further (power ${trainingCeiling(s)}), so I stopped` : ""}.${calledBack(duty, ignored)} Narrate the training briefly; don't advance days (the game already did).` };
 }
 
+// Rest until healed, settled by the game: 20% of max HP a day, 35% with a doctor aboard, +3% with a sickbay.
+// Duty can cut it short, like training. Crew morale recovers a little too.
+export const healRate = (s) => (doctorsFor(s, s.player.name).length ? 0.35 : 0.2) + (s.ship.upgrades.includes("sickbay") ? 0.03 : 0);
+export const restDays = (s) => Math.ceil((s.player.maxHp - s.player.hp) / Math.max(1, Math.round(s.player.maxHp * healRate(s))));
+export function restAndHeal(state) {
+  const s = structuredClone(state);
+  const before = s.player.hp, per = Math.max(1, Math.round(s.player.maxHp * healRate(s)));
+  let d = 0, duty = [];
+  const ignored = [];
+  for (; s.player.hp < s.player.maxHp && d < 30; d++) {
+    if (d && (duty = dutyCall(s, Math.random, ignored)).length) break;
+    s.day += 1;
+    s.player.hp = Math.min(s.player.maxHp, s.player.hp + per);
+    for (const m of s.crew) m.morale = clamp(m.morale + 1, 0, 100);
+  }
+  return { state: s, summary: `[REST — resolved by the game] I rested for ${d} day${d === 1 ? "" : "s"} and healed from ${before} to ${s.player.hp}/${s.player.maxHp} HP${doctorsFor(s, s.player.name).length ? `, tended by ${doctorsFor(s, s.player.name).join(" and ")}` : ""}.${calledBack(duty, ignored)} Narrate the rest briefly; the game already advanced the days and healed me (day_advance 0, hp_change 0).` };
+}
+
 // A training day with the whole crew: everyone who can trains, morale rises, and you sharpen your
 // own Haki a little (if that's the focus).
 export function trainAllCrew(state, focus) {
