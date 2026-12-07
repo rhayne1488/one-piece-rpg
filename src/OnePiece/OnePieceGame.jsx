@@ -1081,7 +1081,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
   const ironman = state.vows?.ironman;
   const logEnd = useRef(null);
   // The newest real narration (short system notes like "Bought: X" stay plain).
-  const storyAt = state.log.findLastIndex((e) => e.role === "gm" && e.text.length > 300);
+  const storyAt = state.log.findLastIndex((e) => e.role === "gm" && !e.note && e.text.length > 300);
   const inputRef = useRef(null);
   const p = state.player;
   const loc = LOCATIONS[state.location];
@@ -1325,7 +1325,7 @@ function Play({ state, setState, onMenu, onSettings, onSound, saveError }) {
               {e.role !== "gm" ? <p><span className="op-you-tag">{p.name.split(" ")[0]}</span>{e.text}</p>
                 : i === storyAt && !rawReplyOf(e.text) ? <StoryScene key={`${i}:${e.text.length}:${e.text.slice(0, 40)}`} text={e.text} state={state} setState={setState} />
                 : <GmEntry text={e.text} busy={busy} onApply={(parsed) => setState(applyMissedTurn(state, i, parsed))} />}
-              {e.role === "gm" && e.text.length > 300 && !rawReplyOf(e.text) && (() => {
+              {e.role === "gm" && !e.note && e.text.length > 300 && !rawReplyOf(e.text) && (() => {
                 const pinned = state.pins.some((x) => x.text === e.text);
                 return <button type="button" className="op-mini op-pin" aria-pressed={pinned} title={pinned ? "Unpin this moment" : "Pin this moment (find it in World › Journal)"} onClick={() => togglePin(e.text)}>{pinned ? "★ Pinned" : "☆ Pin"}</button>;
               })()}

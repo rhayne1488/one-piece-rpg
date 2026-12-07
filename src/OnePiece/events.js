@@ -455,7 +455,7 @@ export function applyVoyage(state, from, rng = Math.random) {
     const s = structuredClone(state);
     s.location = "jaya";
     s.ship.hull = Math.max(0, s.ship.hull - 20);
-    s.log.push({ role: "gm", text: `_⛵ At sea: you rode the Knock Up Stream, but it threw the ship off before the clouds and you crashed back near Jaya (hull −20).${navigator ? "" : " A navigator would read the stream better."} Try again._` });
+    s.log.push({ role: "gm", note: true, text: `_⛵ At sea: you rode the Knock Up Stream, but it threw the ship off before the clouds and you crashed back near Jaya (hull −20).${navigator ? "" : " A navigator would read the stream better."} Try again._` });
     return s;
   }
   // The dive to Fish-Man Island: downdrafts in the deep and the monsters of the Sea Forest.
@@ -464,23 +464,23 @@ export function applyVoyage(state, from, rng = Math.random) {
     if (rng() < 0.5) {
       const dmg = 10 + Math.floor(rng() * 15);
       s.ship.hull = Math.max(0, s.ship.hull - dmg);
-      s.log.push({ role: "gm", text: `_⛵ Undersea: a downdraft dragged the coated ship into the dark, and the bubble nearly burst against the rocks (hull −${dmg})._` });
+      s.log.push({ role: "gm", note: true, text: `_⛵ Undersea: a downdraft dragged the coated ship into the dark, and the bubble nearly burst against the rocks (hull −${dmg})._` });
     } else {
       s.pendingCombat = { atSea: true, name: "Kraken", power: clamp(45 + Math.floor(rng() * 20), 1, 100) };
-      s.log.push({ role: "gm", text: "_⛵ Undersea: a giant Kraken wraps its arms around your bubble!_" });
+      s.log.push({ role: "gm", note: true, text: "_⛵ Undersea: a giant Kraken wraps its arms around your bubble!_" });
     }
     return s;
   }
   if (calm && !keel && rng() < 0.7) {
     const s = structuredClone(state);
     s.pendingCombat = { atSea: true, name: "Sea King", power: seaKingPower() };
-    s.log.push({ role: "gm", text: "_⛵ At sea: the Calm Belt goes still… and a Sea King senses your hull and rises beneath the ship! (A Seastone Keel would hide you from them.)_" });
+    s.log.push({ role: "gm", note: true, text: "_⛵ At sea: the Calm Belt goes still… and a Sea King senses your hull and rises beneath the ship! (A Seastone Keel would hide you from them.)_" });
     return s;
   }
   const chance = (crossing ? 0.3 : 0.2) * (difficultyOf(state).id === "easy" ? 0.6 : 1);
   if (rng() >= chance) return state;
   const s = structuredClone(state);
-  const note = (text) => s.log.push({ role: "gm", text: `_⛵ At sea: ${text}_` });
+  const note = (text) => s.log.push({ role: "gm", note: true, text: `_⛵ At sea: ${text}_` });
   const wild = ["paradise", "newworld", "calmbelt"].includes(a.sea) || ["paradise", "newworld", "calmbelt"].includes(b.sea);
   const r = rng();
   // Weather by sea: the New World's is insane; the Calm Belt has no wind at all, so no storms.

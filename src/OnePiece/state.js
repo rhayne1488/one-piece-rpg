@@ -993,7 +993,7 @@ export function applyResult(state, result, actionText) {
     ...(actionText ? [{ role: "player", text: actionText }] : []),
     ...(arrival ? [{ role: "scene", kind: "arrival", loc: s.location }] : []),
     { role: "gm", text: narration },
-    ...notes.map((text) => ({ role: "gm", text })),
+    ...notes.map((text) => ({ role: "gm", text, note: true })), // the game's own notes: never the scene
     ...meets.map((name) => ({ role: "scene", kind: "meet", name })),
   ].slice(-MAX_LOG);
   return s;
