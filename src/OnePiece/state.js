@@ -3430,7 +3430,9 @@ function tieHappened(s, t) {
 // Applies every tie that has just happened (once each). Returns lines for the story. Mutates s.
 export function applyTies(s) {
   s.tiesDone ||= [];
-  const lines = [];
+  // One line per person (or faction), however many ties moved them this turn: the changes add up, the reasons join.
+  const said = new Map();
+  const tell = (who, change, why) => { const t = said.get(who) || { change: 0, whys: [] }; t.change += change; t.whys.push(why); said.set(who, t); };
   for (const t of TIES) {
     const key = tieKey(t);
     if (s.tiesDone.includes(key) || !tieHappened(s, t)) continue;
@@ -3439,7 +3441,7 @@ export function applyTies(s) {
       if (who.startsWith("faction:")) {
         const f = who.slice(8);
         s.factions[f] = clamp((s.factions[f] || 0) + change, -100, 100);
-        lines.push(`the ${FACTIONS[f]?.name || f} ${change < 0 ? "turn against you" : "warm to you"} — ${why}`);
+        tell(`the ${FACTIONS[f]?.name || f}`, change, why);
         continue;
       }
       const c = findCharacter(who, s.era);
@@ -3447,10 +3449,10 @@ export function applyTies(s) {
       const prev = s.relations[who] || { attitude: 0, note: "", bond: "" };
       s.relations[who] = { ...prev, attitude: clamp(prev.attitude + change, -100, 100), note: why.replace(/ \([^)]*arc\)$/, "").slice(0, 100) };
       s.factions[c.faction] = clamp((s.factions[c.faction] || 0) + Math.trunc(change / 4), -100, 100);
-      lines.push(`${who} ${change < 0 ? "turns against you" : "warms to you"} — ${why}`);
+      tell(who, change, why);
     }
   }
-  return lines;
+  return [...said].map(([who, t]) => `${who} ${t.change < 0 ? (who.startsWith("the ") ? "turn against you" : "turns against you") : (who.startsWith("the ") ? "warm to you" : "warms to you")} — ${t.whys.join(", and ")}`);
 }
 
 // ── Government side: prisoners go to the Marines, and superiors hand out orders. ──

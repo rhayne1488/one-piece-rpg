@@ -66,3 +66,14 @@ test("an older save doesn't get old deeds rippling all at once", () => {
   const m = migrate(s);
   assert.deepEqual(applyTies(m), []);
 });
+
+test("several ties moving one person in the same turn read as one line", () => {
+  const s = game("timeskip");
+  s.beatenFoes = ["Donquixote Doflamingo"];
+  s.control.dressrosa = "own";
+  const lines = applyTies(s);
+  const kaido = lines.filter((l) => l.startsWith("Kaido "));
+  assert.equal(kaido.length, 1, lines.join(" | "));
+  assert.match(kaido[0], /SMILE trade.*, and .*factory/);
+  assert.equal(new Set(lines.map((l) => l.split(" — ")[0])).size, lines.length, "nobody twice");
+});
