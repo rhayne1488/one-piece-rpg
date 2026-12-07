@@ -626,6 +626,7 @@ export function fateChance(state, fateId, power = state.combat.oppPower, name = 
   if (fateId === "spare") return 100;
   if (fateId === "kill" && cantKill(state, name)) return 0;
   if (escapedBefore(state, name)) return 100; // everyone gets one escape, never two
+  if (power <= (c.startPower ?? powerOf(state.player)) - 10) return 100; // far weaker than you: nowhere to run
   const gap = Math.max(0, power - (c.startPower ?? powerOf(state.player)));
   const legend = Math.max(0, power - 60);
   const help = fateId === "capture" ? (state.crew.length ? 10 : 0) + (gearBonus(state.player).cuffs ? 15 : 0) : 0;

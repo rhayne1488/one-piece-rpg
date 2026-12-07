@@ -816,6 +816,10 @@ test("fates after a win: strong foes resist, the dead stay dead, captures pay bo
   assert.equal(esc.fates.Kaido.status, "escaped");
   assert.ok(esc.relations.Kaido.attitude < 0);
   assert.notEqual(whereOf(esc, findCharacter("Kaido")), "deceased");
+  // Someone 10+ power below you never gets away, however the dice fall.
+  const minnow = won({ ...s, player: { ...s.player, level: 10 } }, "Alvida", 5);
+  assert.equal(fateChance(minnow, "capture"), 100);
+  assert.equal(decideFate(minnow, "capture", () => 0.999).fates.Alvida.status, "captured");
   // Can't decide twice, or before winning.
   assert.equal(decideFate(cap, "kill", () => 0), cap);
   assert.equal(decideFate(startCombat(s, { name: "X", power: 10 }), "kill", () => 0).fates.X, undefined);
