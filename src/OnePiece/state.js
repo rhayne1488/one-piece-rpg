@@ -705,6 +705,8 @@ export function applyResult(state, result, actionText) {
   for (const m of Array.isArray(result.crew_join) ? result.crew_join : []) {
     const name = canonName(str(m?.name, 60), s.era);
     if (["dead", "dying"].includes(s.fates[name]?.status)) { notes.push(`_${name} can't join — they're ${s.fates[name].status}._`); continue; }
+    // Someone who submitted serves in your fleet, not your crew: only you bring them aboard (Join My Crew).
+    if (subordinates(s).includes(name)) { notes.push(`_${name} serves you in the ${subordinateOf(s, name).name}, not your crew. Use Join My Crew in the Fleet tab if you want them aboard._`); continue; }
     if (name && name.toLowerCase() !== p.name.toLowerCase() && !s.crew.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
       absorbCrew(s, name);
       s.crew.push(newCrewmate(s, name, str(m.role, 40)));
@@ -1457,6 +1459,18 @@ export function promoteToCrew(state, name) {
   s.whereabouts[name] = s.location;
   const far = from && from !== s.location && LOCATIONS[from] ? ` They were at ${LOCATIONS[from].name.split(" (")[0]} and sail over to join me.` : "";
   return { state: s, summary: `[CREW — resolved by the game] I bring ${name} of the ${unit} into my own crew; they're a crewmate now, not just a subordinate.${far} Narrate it in their voice.` };
+}
+
+// The reverse: a crewmate whose own crew sails in your fleet goes back to serve in it as your subordinate.
+export const unitFor = (s, name) => (s.crew.some((m) => m.name === name) ? subordinateOf({ ...s, crew: s.crew.filter((m) => m.name !== name) }, name) : undefined);
+export function sendToUnit(state, name) {
+  const u = unitFor(state, name);
+  if (!u) return { state, summary: "" };
+  const s = structuredClone(state);
+  s.player.items.push(...Object.values(s.crew.find((m) => m.name === name).gear || {}).filter(Boolean)); // you keep the gear you lent them
+  s.crew = s.crew.filter((m) => m.name !== name);
+  s.whereabouts[name] = s.location;
+  return { state: s, summary: `[FLEET — resolved by the game] ${name} leaves my crew and goes back to the ${u.name} as my subordinate. Narrate it briefly.` };
 }
 
 export const recruitWait = (state, name) => Math.max(0, (state.recruitTries[name] ?? -99) + RECRUIT_COOLDOWN - state.day);

@@ -36,3 +36,21 @@ test("the assault on Mary Geoise meets everyone still serving the World Governme
     assert.equal(whereOf(s, c), loc, c.name);
   }
 });
+
+test("a captain who submits serves in your fleet: the story can't make them a crewmate, and a crewmate can go back", async () => {
+  const { applyResult, forceSubmission, subordinates, sendToUnit } = await import("./state.js");
+  let s = newGame({ name: "T", era: "romance" });
+  s.location = "cocoyasi";
+  s.player.level = 99; s.player.power = 90;
+  const sub = forceSubmission(s, "Arlong");
+  assert.ok(sub.summary, "Arlong submits");
+  const r = applyResult(sub.state, { narration: "He bows.", crew_join: [{ name: "Arlong" }, { name: "Hatchan" }] }, "x");
+  assert.ok(!r.crew.some((m) => ["Arlong", "Hatchan"].includes(m.name)));
+  assert.ok(subordinates(r).includes("Arlong") && subordinates(r).includes("Hatchan"));
+  // An older save where the story put them aboard anyway:
+  const old = { ...sub.state, crew: [...sub.state.crew, { name: "Arlong", gear: { weapon: "Kiribachi" } }] };
+  const back = sendToUnit(old, "Arlong").state;
+  assert.ok(!back.crew.some((m) => m.name === "Arlong"));
+  assert.ok(subordinates(back).includes("Arlong"));
+  assert.ok(back.player.items.includes("Kiribachi"));
+});
