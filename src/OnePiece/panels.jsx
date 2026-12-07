@@ -370,8 +370,10 @@ export function CrewShip({ state, setState, act, busy, people }) {
           const fruit = userFruit(state, n), catchIt = fruit && state.player.items.some(isPlainFruit);
           return (
             <div key={n} className="op-card">
+              <div className="op-card-head"><Face name={n} era={state.era} /><span>
               <b><Sym name="chain" /> {n}</b>{c?.bounty ? <span className="op-muted op-num"> · ฿{c.bounty.toLocaleString()}</span> : null}
               {state.fates[n]?.day ? <small className="op-muted"> · held since Day {state.fates[n].day}</small> : null}
+              </span></div>
               <label className="op-row"><small>Talked round by</small>
                 <select aria-label={`Crewmate working to win over ${n}`} value={persuasion(state, n)?.by || ""} disabled={busy} onChange={(e) => setState(assignPersuader(state, n, e.target.value))}>
                   <option value="">nobody</option>
