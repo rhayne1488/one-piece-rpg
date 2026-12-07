@@ -3286,3 +3286,19 @@ test("rest and heal: the game heals day by day, faster with a doctor", async () 
   doc.player.hp = 10;
   assert.ok(restDays(doc) < days, "a doctor aboard heals faster");
 });
+
+test("a taken crew whose leader dies passes to its strongest living officer", async () => {
+  const { takeCrew, fleetOfficers, setFleetUnit } = await import("./state.js");
+  const s = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", era: "timeskip" }));
+  s.crew = []; s.location = "dressrosa";
+  s.fates["Donquixote Doflamingo"] = { status: "knocked out", day: s.day };
+  takeCrew(s, "Donquixote Doflamingo");
+  for (const n of ["Diamante", "Sugar"]) s.fates[n] = { status: "captured", day: s.day };
+  for (const n of ["Pica", "Trebol"]) s.fates[n] = { status: "dead", day: s.day };
+  const t = structuredClone(s);
+  t.fates["Donquixote Doflamingo"] = { status: "dead", day: t.day, by: "execution" };
+  assert.deepEqual(fleetOfficers(t, t.fleet[0]), ["Monet"]);
+  const u = applyResult(t, { narration: "x" }, "a").fleet[0];
+  assert.equal(u.leader, "Monet", "the dead don't lead");
+  assert.equal(setFleetUnit({ ...t, fleet: [u] }, u.id, { leader: "Monet" }).fleet[0].leader, "Monet", "an officer can be picked to lead");
+});

@@ -510,7 +510,7 @@ export function CrewShip({ state, setState, act, busy, people }) {
               <div className="op-row op-wrap">
                 <label className="op-muted"><small>Leader </small>
                   <select value={u.leader} onChange={(e) => setState(setFleetUnit(state, u.id, { leader: e.target.value }))}>
-                    {[...new Set([u.from, ...state.crew.map((m) => m.name)])].map((n) => <option key={n}>{n}</option>)}
+                    {[...new Set([u.leader, ...fleetOfficers(state, u), ...state.crew.map((m) => m.name)])].filter(Boolean).map((n) => <option key={n}>{n}</option>)}
                   </select>
                 </label>
                 <label className="op-muted"><small>Orders </small>

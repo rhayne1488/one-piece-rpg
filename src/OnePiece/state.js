@@ -442,7 +442,7 @@ export function migrate(raw) {
   if (!Array.isArray(s.fleet)) s.fleet = [];
   if (!Array.isArray(s.hierarchy)) s.hierarchy = [];
   for (const u of s.fleet) if (ORGS[u.from]) Object.assign(u, { org: true, name: ORGS[u.from][0] }); // Baroque Works taken before organizations existed
-  for (const u of s.fleet) if (s.fates?.[u.leader]?.status === "escaped" && s.crew?.[0]?.name) u.leader = s.crew[0].name; // a captain who escaped you leads nothing of yours
+  fixLeaders(s); // a captain who escaped you, or died, leads nothing of yours
   if (typeof p.willOfD !== "boolean") p.willOfD = /\bD\.\s/.test(p.name);
   if (typeof p.voice !== "boolean") p.voice = Math.random() < (p.willOfD ? 0.25 : 0.03); // hidden until heard
   p.voiceKnown = p.voiceKnown === true;
@@ -996,6 +996,7 @@ export function applyResult(state, result, actionText) {
     ...notes.map((text) => ({ role: "gm", text, note: true })), // the game's own notes: never the scene
     ...meets.map((name) => ({ role: "scene", kind: "meet", name })),
   ].slice(-MAX_LOG);
+  fixLeaders(s);
   return s;
 }
 
@@ -2612,6 +2613,12 @@ export function fleetOfficers(s, u) {
     && !["deceased", "captured"].includes(whereOf(s, c)))
     .sort((a, b) => b.power - a.power).map((c) => c.name);
 }
+// A unit whose leader is dead, dying, captured or gone passes to its strongest living officer, else your first
+// crewmate. Mutates s.
+const LEADS = (s, n) => !!n && !["dead", "dying", "captured", "escaped"].includes(s.fates?.[n]?.status) && s.whereabouts?.[n] !== "deceased";
+export function fixLeaders(s) {
+  for (const u of s.fleet || []) if (!LEADS(s, u.leader)) u.leader = fleetOfficers(s, u)[0] || s.crew[0]?.name || "";
+}
 // The crew someone leads: if they're its strongest member (Kaido, Big Mom, Shanks…), its living members.
 // Loose groups and the Government side have no leader to ally with.
 export function crewLed(s, name) {
@@ -2803,7 +2810,7 @@ export function setFleetUnit(state, id, changes) {
   const u = s.fleet.find((x) => x.id === id);
   if (!u) return state;
   if (changes.order && FLEET_ORDERS.some((o) => o.id === changes.order && (!o.org || u.org))) u.order = changes.order;
-  if (changes.leader && (s.crew.some((m) => m.name === changes.leader) || changes.leader === u.from)) u.leader = changes.leader;
+  if (changes.leader && (s.crew.some((m) => m.name === changes.leader) || [u.from, ...fleetOfficers(s, u)].includes(changes.leader))) u.leader = changes.leader;
   return s;
 }
 export function dissolveUnit(state, id) {
