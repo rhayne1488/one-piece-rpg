@@ -135,3 +135,17 @@ test("no Bubble Coating: both undersea legs are closed, and the route goes round
   const r = applyResult({ ...s, voyage: { to: "sabaody", from: "wano", go: true } }, { narration: "x" }, "sail");
   assert.equal(LOCATIONS[r.location].sea, "calmbelt", "Sail On takes the surface route");
 });
+
+test("only Government ships use its routes: the Holy Land crossing and the Tarai Current", () => {
+  const pirate = newGame({ name: "P", race: "human", affiliation: "Pirate" });
+  const marine = structuredClone(pirate);
+  marine.allegiance = { ...marine.allegiance, faction: "marines" };
+  const agent = structuredClone(pirate);
+  agent.allegiance = { ...agent.allegiance, faction: "cp" };
+  assert.deepEqual(route("maryGeoise", "newmarineford", marine), ["newmarineford"]);
+  assert.deepEqual(route("maryGeoise", "newmarineford", agent), ["newmarineford"]);
+  assert.notDeepEqual(route("maryGeoise", "newmarineford", pirate), ["newmarineford"]);
+  assert.equal(travelDays("enieslobby", "impeldown", marine), 2);
+  assert.ok(travelDays("enieslobby", "impeldown", pirate) > 2);
+  assert.ok(travelDays("sabaody", "newmarineford", marine) < travelDays("sabaody", "newmarineford", pirate));
+});

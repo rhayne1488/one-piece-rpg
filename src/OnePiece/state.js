@@ -1499,6 +1499,15 @@ export function legDays(from, to) {
   const calm = a.sea !== b.sea && [a.sea, b.sea].includes("calmbelt") ? 6 : 0; // windless: you row past the Sea Kings
   return Math.max(1, Math.ceil(Math.hypot(Math.min(dx, 1000 - dx), a.y - b.y) / 70)) + redLine + calm;
 }
+// Canon routes only the Government's ships may use (Marines and Cipher Pol): [a, b, days, how].
+export const GOV_ROUTES = [
+  ["maryGeoise", "newmarineford", 2, "the Government's crossing of the Red Line at the Holy Land, no need for Sabaody or Fish-Man Island"],
+  ["enieslobby", "impeldown", 2, "the Tarai Current through the Gates of Justice"],
+  ["enieslobby", "marineford", 2, "the Tarai Current through the Gates of Justice"],
+  ["impeldown", "marineford", 2, "the Tarai Current through the Gates of Justice"],
+];
+export const govRoute = (s, a, b) => (s && isWorldGov(s) ? GOV_ROUTES.find(([x, y]) => (x === a && y === b) || (x === b && y === a)) || null : null);
+const legFor = (s, a, b) => govRoute(s, a, b)?.[2] ?? legDays(a, b);
 // Fish-Man Island lies 10,000 m down: the legs to it from Sabaody or the New World are undersea, and a ship
 // needs a Bubble Coating for them (fish-men and merfolk without a fruit just swim).
 const undersea = (a, b) => [a, b].includes("fishman") && [a, b].some((id) => id === "sabaody" || LOCATIONS[id].sea === "newworld");
@@ -1513,7 +1522,7 @@ export function route(from, to, s = null) {
     const u = ids.filter((i) => !done.has(i) && i in dist).sort((a, b) => dist[a] - dist[b])[0];
     if (!u || u === to) break;
     done.add(u);
-    for (const v of ids) if (!done.has(v) && linked(u, v) && !(s && undersea(u, v) && !canDive(s)) && dist[u] + legDays(u, v) < (dist[v] ?? Infinity)) { dist[v] = dist[u] + legDays(u, v); prev[v] = u; }
+    for (const v of ids) if (!done.has(v) && (linked(u, v) || govRoute(s, u, v)) && !(s && undersea(u, v) && !canDive(s)) && dist[u] + legFor(s, u, v) < (dist[v] ?? Infinity)) { dist[v] = dist[u] + legFor(s, u, v); prev[v] = u; }
   }
   const path = [];
   for (let at = to; at && at !== from; at = prev[at]) path.unshift(at);
@@ -1529,6 +1538,8 @@ export function sailLeg(s, from, to) {
   if (undersea(from, to) && !canDive(s)) {
     return { ok: false, days: 0, note: "_⛵ Fish-Man Island lies 10,000 meters underwater: your ship needs a **Bubble Coating** to sail there or back up (only Sabaody's coaters do it, in the Ship tab). Without one, go round by the Calm Belt._" };
   }
+  const gov = govRoute(s, from, to);
+  if (gov) return { ok: true, days: gov[2], note: `_⚓ By ${gov[3]}._` };
   let days = legDays(from, to);
   let note = "";
   if (GRAND_LINE.has(LOCATIONS[to].sea) && GRAND_LINE.has(LOCATIONS[from].sea)) {
@@ -1593,7 +1604,7 @@ export const onlyAlive = (s) => !!(s.player.voice || s.player.poneglyphReader);
 export function travelDays(from, to, s = null) {
   if (!LOCATIONS[from] || !LOCATIONS[to] || from === to) return 0;
   let at = from;
-  return route(from, to, s).reduce((sum, next) => { const d = legDays(at, next); at = next; return sum + d; }, 0);
+  return route(from, to, s).reduce((sum, next) => { const d = legFor(s, at, next); at = next; return sum + d; }, 0);
 }
 
 // Puts a character on the way to an island; they arrive after the travel days. Mutates s.
