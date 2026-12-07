@@ -257,11 +257,18 @@ export async function runTurn(state, actionText, { signal, rng = Math.random } =
   const message = actionText || "Begin the adventure. Describe the opening scene where my character starts.";
   history.push({ role: "user", parts: [{ text: hints.length ? `${message}\n\n[${hints.join(" | ")}]` : message }] });
 
-  const raw = await callAI(buildSystemPrompt(pre), history, { maxTokens: 5000, signal });
-  const text = typeof raw === "string" ? raw : raw?.rawText || "";
-  const result = extractJsonPayload(text);
-  // If the model ignored the JSON format, keep the prose as narration rather than losing the turn.
-  const parsed = result && typeof result === "object" ? result : { narration: text };
+  const ask = async () => {
+    const raw = await callAI(buildSystemPrompt(pre), history, { maxTokens: 5000, signal });
+    const text = typeof raw === "string" ? raw : raw?.rawText || "";
+    const result = extractJsonPayload(text);
+    // If the model ignored the JSON format, keep the prose as narration rather than losing the turn.
+    return result && typeof result === "object" ? result : { narration: text };
+  };
+  // A reply with no story (cut off, or only the fields) would leave the turn with nothing but the game's own
+  // notes: ask once more, then give up without changing anything so the player can retry.
+  let parsed = await ask();
+  if (!String(parsed.narration || "").trim()) parsed = await ask();
+  if (!String(parsed.narration || "").trim()) throw new Error("The AI sent back no story this turn. Nothing changed: press Retry.");
   const next = applyVoyage(applyEventResult(applyResult(pre, parsed, actionText), parsed), pre.location, rng);
   if (tick) next.lastWorldTick = next.day;
   return next;
