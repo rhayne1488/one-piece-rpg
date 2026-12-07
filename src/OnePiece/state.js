@@ -2095,6 +2095,31 @@ export function claimIsland(s, foe) {
   s.news.push({ day: s.day, text: `${LOCATIONS[loc].name.toUpperCase()} NOW FLIES THE FLAG OF ${s.player.name.toUpperCase()} AFTER ${foe.toUpperCase()}'S DEFEAT!` });
   return LOCATIONS[loc].name;
 }
+// Who could still hold the island against you: free, living members (power 50+) of the group ruling it, wherever
+// they are. Nobody left (or nobody ruling it at all) and you can simply claim it, no fight needed.
+export function islandDefenders(s, loc = s.location) {
+  const f = controlOf(s, loc);
+  if (!f || f === "independent") return [];
+  const mine = new Set([...s.crew.map((m) => m.name), ...subordinates(s), ...captives(s)]);
+  return rosterFor(s.era).filter((c) => c.faction === f && c.power >= 50 && !mine.has(c.name)
+    && !["dead", "dying", "captured", "arrested"].includes(s.fates?.[c.name]?.status) && !["deceased", "impeldown"].includes(whereOf(s, c)))
+    .map((c) => c.name);
+}
+// Government and Emperor lands still don't change hands this way (see claimIsland).
+export const canClaimUnheld = (s) => {
+  const f = controlOf(s, s.location);
+  return !!LOCATIONS[s.location] && f !== "own" && !WG_MEMBERS.has(f) && !emperorFactions(s).has(f) && !islandDefenders(s).length;
+};
+export function claimUnheld(state) {
+  if (!canClaimUnheld(state)) return { state, summary: "" };
+  const s = structuredClone(state);
+  const loc = s.location, name = LOCATIONS[loc].name, was = FACTIONS[controlOf(s, loc)]?.name;
+  s.control[loc] = "own";
+  if (isWorldGov(s)) s.rule = { ...s.rule, [loc]: "protect" }; else becomeCaptain(s);
+  s.news.push({ day: s.day, text: `${name.toUpperCase()} ${isWorldGov(s) ? `COMES UNDER THE PROTECTION OF ${s.player.name.toUpperCase()}` : `NOW FLIES THE FLAG OF ${s.player.name.toUpperCase()}`}${was ? ` WITH THE ${was.toUpperCase()} GONE` : ""}!` });
+  return { state: s, summary: `[ISLAND — resolved by the game] Nobody is left to hold ${name}${was ? ` (the ${was} have no one standing)` : ""}, so I claim it: it's ${isWorldGov(s) ? "under my protection" : "my territory"} now. Narrate how the islanders take it.` };
+}
+
 // An Emperor falls only with their crew, like Kaido at Onigashima: first beat their two strongest commanders
 // (power 70+; captured, dead or recruited ones count). Returns the commanders still standing.
 const wasBeaten = (s, n) => (s.beatenFoes || []).includes(n) || !!s.fates?.[n] || s.crew.some((m) => m.name === n)

@@ -3316,3 +3316,19 @@ test("a subordinate joins your crew on your word", async () => {
   assert.match(r.summary, /Punk Hazard/, "she sails over from where she was");
   assert.equal(promoteToCrew(s, "Kaido").state, s, "only your subordinates");
 });
+
+test("an island with nobody left to hold it can be claimed without a fight", async () => {
+  const { canClaimUnheld, claimUnheld, controlOf, islandDefenders } = await import("./state.js");
+  const s = migrate(newGame({ ...randomCharacter(), race: "human", affiliation: "Pirate", era: "timeskip" }));
+  s.location = "dressrosa";
+  assert.ok(!canClaimUnheld(s), "Doflamingo's family still holds it");
+  for (const n of islandDefenders(s)) s.fates[n] = { status: n === "Sugar" ? "captured" : "dead", day: s.day };
+  assert.ok(canClaimUnheld(s), "everyone who could hold it is dead or your captive");
+  const r = claimUnheld(s);
+  assert.equal(controlOf(r.state, "dressrosa"), "own");
+  assert.match(r.summary, /claim/);
+  s.location = "orange";
+  assert.ok(canClaimUnheld(s), "nobody rules Orange Town");
+  s.location = "shells";
+  assert.ok(!canClaimUnheld(s), "the Government's islands aren't free for the taking");
+});
