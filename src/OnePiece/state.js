@@ -1192,6 +1192,8 @@ export const rivalDone = (s) => !!rivalEnd(s);
 // Government forces the player beat in the last 60 days (the Government learns from its losses).
 export const wgLosses = (s) => s.deeds.filter((d) => d.kind === "defeated" && s.day - d.day <= 60
   && d.targets.some((t) => WG_SIDE.has(findCharacter(t, s.era)?.faction) || /\b(marine|admiral|vice admiral|cp\d|cipher)/i.test(t))).length;
+// Vegapunk's Pacifista (cyborgs built on Kuma's body) back the Government's hunts in every era after Roger's.
+export const pacifista = (s, n) => (s.era === "roger" ? "" : `, backed by ${n} Pacifista (PX cyborgs built on Kuma's body: laser beams from mouth and palms, near-indestructible steel bodies, power about 55 each; fight them as foes)`);
 export function pursuitEvent(state, rng = Math.random) {
   if (!rivalDone(state) && rng() < 0.05) {
     return `The player's rival ${state.rival.name} "${state.rival.epithet}" ${state.rival.seen ? "shows up again" : "appears for the first time"} — someone who keeps pace with the player's growth and wants to surpass them. Set rival_seen true.`;
@@ -1229,8 +1231,8 @@ export function pursuitEvent(state, rng = Math.random) {
     if (state.day - (state.lastWgSend ?? -999) < wait) return "";
     const me = powerOf(state.player);
     const force = me < 55 ? "A Marine patrol led by a Captain or Vice Admiral is closing in."
-      : me < 80 || b < 1e9 ? "A Vice Admiral with an elite squad has been sent after the player — handpicked to have a real chance."
-        : "An Admiral has been dispatched personally — the Government only risks one when it means to end things.";
+      : me < 80 || b < 1e9 ? `A Vice Admiral with an elite squad${pacifista(state, 2)} has been sent after the player — handpicked to have a real chance.`
+        : `An Admiral has been dispatched personally${pacifista(state, 4)} — the Government only risks one when it means to end things.`;
     state.lastWgSend = state.day;
     return force;
   }
@@ -2913,7 +2915,7 @@ export function declareWar(state, holy = false) {
     id: "war", title: holy ? "Assault on Mary Geoise" : `War at ${where}`, location: hq, day: s.day, phase: "brewing", declared: true, ...(holy ? { holy: true } : {}),
     startsDay: s.day + travelDays(s.location, hq, s) + 3, // time to get there, and for the Marines to muster
     desc: holy ? `${s.player.name}'s fleet climbs the Red Line to storm the Holy Land. Within a week of reaching it, sink the fleet guarding it, then storm Pangaea Castle and beat Imu: win and the World Government falls; fail and the Government will erase you like God Valley. The game decides how it ends: never set big_event_end for it.`
-      : `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have.`,
+      : `${s.player.name} has declared war on the World Government. Their fleet sails on ${where}, and the Marines meet it with every warship, Vice Admiral and Admiral they have${pacifista(s, "a line of")}.`,
     omen: holy ? `God's Knights and every remaining warship gather around the Red Line: ${s.player.name} is coming for the Holy Land.`
       : `The Marines are recalling every warship to ${where}: ${s.player.name}'s fleet is coming.`,
     marineShips: holy ? HOLY_FLEET : HQ_FLEET, // fixed, so every ship you bring helps

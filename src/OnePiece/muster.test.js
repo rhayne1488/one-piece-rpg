@@ -54,3 +54,10 @@ test("a captain who submits serves in your fleet: the story can't make them a cr
   assert.ok(subordinates(back).includes("Arlong"));
   assert.ok(back.player.items.includes("Kiribachi"));
 });
+
+test("Pacifista back the Government's Vice Admiral and Admiral hunts, except in Roger's era", async () => {
+  const { pursuitEvent } = await import("./state.js");
+  const hunted = (era) => { const s = newGame({ name: "T", era }); s.player.bounty = 2e9; s.player.level = 99; s.player.power = 90; s.factions = {}; return pursuitEvent(s, () => 0.06); };
+  assert.match(hunted("present"), /Admiral.*Pacifista/);
+  assert.doesNotMatch(hunted("roger"), /Pacifista/);
+});
