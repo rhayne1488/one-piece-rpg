@@ -10,9 +10,8 @@ import path from 'node:path'
 // always agree. A plain timestamp is enough — it only ever has to differ from the last
 // deploy and compare as "newer".
 const WEB_BUILD_ID = String(Date.now())
-// The GitHub Pages deploy builds the desktop runtime (not --mode web) but is still a website
-// that phones keep open, so it sets STAMP_WEB_BUILD=1 to get the same update banner.
-const STAMP = process.env.STAMP_WEB_BUILD === '1'
+// Every production build is stamped: the website, the GitHub Pages copy phones keep open, and the
+// desktop app, whose window stays open across `npm run build` and must be told to reload.
 
 // Emits version.json into the web build output. Deployed as /play/version.json (the
 // assemble step copies dist-web wholesale), which is what the update banner polls.
@@ -37,10 +36,10 @@ const emitWebVersion = (isWeb: boolean) => {
 // https://vite.dev/config/
 // `--mode web` (npm run build:web / build:site / dev:web) builds the website; any
 // other mode builds the local/desktop app that ships in "Download for Windows".
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command }) => ({
   define: {
-    // Empty off the web, which is what keeps the banner inert on desktop/dev.
-    'import.meta.env.VITE_WEB_BUILD': JSON.stringify(mode === 'web' || STAMP ? WEB_BUILD_ID : ''),
+    // Empty in dev (vite serve), which keeps the banner inert there.
+    'import.meta.env.VITE_WEB_BUILD': JSON.stringify(command === 'build' ? WEB_BUILD_ID : ''),
   },
   plugins: [
     react({
@@ -48,7 +47,7 @@ export default defineConfig(({ mode }) => ({
         plugins: [['babel-plugin-react-compiler']],
       },
     }),
-    emitWebVersion(mode === 'web' || STAMP),
+    emitWebVersion(command === 'build'),
   ],
   // Proxy API calls (the AI relay) to the Express server during `npm run dev`.
   server: {
