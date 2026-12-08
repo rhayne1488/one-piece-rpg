@@ -2656,7 +2656,10 @@ test("enough islands and strength make you an Emperor; allies sail to war", asyn
   s.player.stats = Object.fromEntries(STAT_KEYS.map((k) => [k, 30])); s.player.level = 50;
   s.player.haki = { armament: 10, observation: 10, conqueror: 10 };
   assert.ok(powerOf(s.player) >= 80, `power ${powerOf(s.player)}`);
-  assert.ok(emperorDue(s));
+  s.beatenFoes = ["Donquixote Doflamingo"];
+  assert.equal(emperorDue(s), false, "a Warlord isn't an Emperor-level feat");
+  s.beatenFoes.push("Benn Beckman"); // Shanks's first mate
+  assert.ok(emperorDue(s), "beating an Emperor's top commander is");
   const n = s.seats.emperor.length;
   assert.match(crownEmperor(s), /NEW EMPEROR/);
   assert.equal(s.seats.emperor.length, n + 1);

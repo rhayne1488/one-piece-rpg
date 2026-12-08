@@ -2063,9 +2063,17 @@ export function runEmperorWeek(s, rng = Math.random) {
   }
   return { lines, hints };
 }
-// Enough islands and strength and the world names you an Emperor beside the others, as it did Luffy after Wano.
+// Enough islands and strength, and a feat on the Emperors' level, and the world names you an Emperor beside the
+// others, as it did Luffy after Wano.
 export const EMPEROR_ISLANDS = 5, EMPEROR_POWER = 80;
-export const emperorDue = (s) => !isEmperor(s) && !isWorldGov(s) && territories(s).length >= EMPEROR_ISLANDS && powerOf(s.player) >= EMPEROR_POWER;
+// The feat: you beat an Emperor of this era, or one of their top commanders (power 80+, like Katakuri or King).
+// Beating a Warlord like Doflamingo isn't enough.
+export function emperorFeat(s) {
+  const emps = new Set([...(SEATS[s.era]?.emperor || []), ...s.seats.emperor].filter((n) => n !== s.player.name));
+  const crews = new Set([...emps].map((n) => findCharacter(n, s.era)?.faction).filter(Boolean));
+  return (s.beatenFoes || []).some((n) => { const c = findCharacter(n, s.era); return emps.has(n) || (c && crews.has(c.faction) && c.power >= 80); });
+}
+export const emperorDue = (s) => !isEmperor(s) && !isWorldGov(s) && territories(s).length >= EMPEROR_ISLANDS && powerOf(s.player) >= EMPEROR_POWER && emperorFeat(s);
 // Returns a hint for the story. Mutates s.
 export function crownEmperor(s) {
   s.seats.emperor.push(s.player.name);
